@@ -10,9 +10,9 @@ import whisperx
 
 # ================= CONFIGURATION =================
 # All paths are relative to the project root.
-PDF_PATH = "docs/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf"
-OUTPUT_AUDIO = "docs/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3"
-OUTPUT_JSON = "docs/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json"
+PDF_PATH = "viewer/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf"
+OUTPUT_AUDIO = "viewer/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3"
+OUTPUT_JSON = "viewer/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json"
 
 # Pages to narrate: a list of 1-based page numbers, NOT a count.
 #   None or "all" -> every page of the PDF

@@ -2,25 +2,25 @@ HOW TO CREATE A NEW LESSON
 ==========================
 
 This project is a static, zero-build read-along app. The deployable site is the
-docs/ folder; there is no script to run and no HTML to edit when adding a lesson.
+viewer/ folder; there is no script to run and no HTML to edit when adding a lesson.
 A lesson is:
 
   1. a textbook PDF (must have real, selectable text - not scanned images),
   2. an MP3 narration of that page/text,
   3. a sync JSON that says when each PDF word is spoken, and
-  4. one entry in docs/lessons.json.
+  4. one entry in viewer/lessons.json.
 
 Optional but recommended: a small page-1 thumbnail JPEG and the duration text,
 so the Lessons page never has to download the PDF or MP3 just to draw a tile.
 
 Everything is loaded by the shared player:
-  docs/player.html?lesson=<lesson-id>&student=<student-id>
+  viewer/player.html?lesson=<lesson-id>&student=<student-id>
 
-Current working example: lesson id Gr5-Hindi-Ch10-ThreeFish in docs/lessons.json,
-with files docs/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf,
-docs/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3,
-docs/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json and
-docs/assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg.
+Current working example: lesson id Gr5-Hindi-Ch10-ThreeFish in viewer/lessons.json,
+with files viewer/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf,
+viewer/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3,
+viewer/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json and
+viewer/assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg.
 
 
 1. PREPARE THE PDF
@@ -46,9 +46,9 @@ The pipeline is build_sync.py in the project root. It:
 Do not overwrite existing assets with it. Edit the constants at the top (or copy
 it to a scratch folder and adjust the paths):
 
-  PDF_PATH          = "docs/assets/books/your-lesson.pdf"
-  OUTPUT_AUDIO      = "docs/assets/audio/your-lesson.mp3"
-  OUTPUT_JSON       = "docs/assets/sync/your-lesson.json"
+  PDF_PATH          = "viewer/assets/books/your-lesson.pdf"
+  OUTPUT_AUDIO      = "viewer/assets/audio/your-lesson.mp3"
+  OUTPUT_JSON       = "viewer/assets/sync/your-lesson.json"
   PAGES_TO_PROCESS  = None         # None/"all" = every page; or a list of page numbers
   VOICE             = "hi-IN-SwaraNeural"   # change for other languages/voices
   SPEED_RATE        = "-10%"       # slower/faster narration
@@ -63,7 +63,7 @@ PAGES_TO_PROCESS is a list of 1-based page numbers, NOT a page count:
 When multiple pages are selected, each page is synthesized separately and the
 MP3 frames are joined into a single MP3; sync times are shifted to match the
 combined audio. If you copy the script into a scratch folder, adjust the paths
-to point at the project's docs/assets/ folders.
+to point at the project's viewer/assets/ folders.
 
 Then run:
   python build_sync.py
@@ -106,10 +106,10 @@ continuous track.
 ------------------------------------------------
 Use the helper in the project root:
 
-  python make_thumb.py docs/assets/books/your-lesson.pdf docs/assets/thumbs/your-lesson.jpg --audio docs/assets/audio/your-lesson.mp3
+  python make_thumb.py viewer/assets/books/your-lesson.pdf viewer/assets/thumbs/your-lesson.jpg --audio viewer/assets/audio/your-lesson.mp3
 
 It writes a 220px-wide page-1 JPEG (about 15-25 KB) and prints the fields to
-paste into docs/lessons.json, for example:
+paste into viewer/lessons.json, for example:
 
   "thumbnail": "assets/thumbs/your-lesson.jpg",
   "duration": "16:05",
@@ -119,9 +119,9 @@ works: the tile shows the lesson number instead of a cover, and the Lessons
 page falls back to reading the MP3 metadata for the duration.
 
 
-4. ADD THE LESSON TO docs/lessons.json
+4. ADD THE LESSON TO viewer/lessons.json
 --------------------------------------
-Open docs/lessons.json and append an object to "lessons":
+Open viewer/lessons.json and append an object to "lessons":
 
   {
     "id": "lesson2",
@@ -147,9 +147,9 @@ Fields:
   lang       optional BCP-47 language tag (hi, ta, fr, ...) applied to the
              title so the browser renders it with the right font/shaping.
              Omit for English.
-  pdf        PDF path relative to docs/, e.g. assets/books/your-lesson.pdf.
-  audio      MP3 path relative to docs/, e.g. assets/audio/your-lesson.mp3.
-  sync       sync JSON path relative to docs/, e.g. assets/sync/your-lesson.json.
+  pdf        PDF path relative to viewer/, e.g. assets/books/your-lesson.pdf.
+  audio      MP3 path relative to viewer/, e.g. assets/audio/your-lesson.mp3.
+  sync       sync JSON path relative to viewer/, e.g. assets/sync/your-lesson.json.
   duration   optional tile duration text, e.g. "1:40". If present, Lessons
              makes no audio request. If omitted, it probes MP3 metadata.
   thumbnail  optional page-1 cover JPEG in assets/thumbs/. If omitted or
@@ -176,16 +176,16 @@ accent unless you add matching .theme-<id> (Lessons/Player) and .pad-<id>
 
 6. TEST LOCALLY
 ---------------
-Serve docs/ over HTTP (file:// is not supported - the browser blocks the
+Serve viewer/ over HTTP (file:// is not supported - the browser blocks the
 manifest/PDF/sync fetches):
 
-  python -m http.server 8000 --directory docs
+  python -m http.server 8000 --directory viewer
   # open http://localhost:8000/
 
 Note: Python's built-in server does not support HTTP Range requests, so audio
 seeking and word jumps can misbehave locally. Use a Range-capable static
 server for realistic testing (GitHub Pages supports Range). A minimal option is
-to use any dev server that supports Range, e.g. `npx serve docs`.
+to use any dev server that supports Range, e.g. `npx serve viewer`.
 
 Checklist:
   - Home shows the student pads.
@@ -205,9 +205,9 @@ Checklist:
 
 7. DEPLOY
 ---------
-Commit the new files under docs/assets/ (books/, audio/, sync/, thumbs/) and the
-updated docs/lessons.json, then push. If GitHub Pages is already configured to
-serve the /docs folder, the new lesson appears after the deploy - no build, no
+Commit the new files under viewer/assets/ (books/, audio/, sync/, thumbs/) and the
+updated viewer/lessons.json, then push. If GitHub Pages is already configured to
+serve the /viewer folder, the new lesson appears after the deploy - no build, no
 HTML edits. All URLs are relative, so sub-path hosting
 (https://<user>.github.io/<repo>/) works.
 

@@ -2,20 +2,20 @@
 
 A static, iPad-first read-along site. The app chrome (Home and Lessons) is plain English and
 language-neutral, so the same app can host lessons in any language; only lesson content comes
-from `docs/lessons.json`. The current lesson is **तीन मछलियाँ** (*Three Fish*), lesson id
+from `viewer/lessons.json`. The current lesson is **तीन मछलियाँ** (*Three Fish*), lesson id
 `Gr5-Hindi-Ch10-ThreeFish` — a full 12-page chapter with 16:05 of narration.
 
-Everything that ships lives in `docs/`. There is **no build step**: add a lesson by dropping its
-files into the right `docs/assets/` subfolder and adding an entry to `docs/lessons.json`.
+Everything that ships lives in `viewer/`. There is **no build step**: add a lesson by dropping its
+files into the right `viewer/assets/` subfolder and adding an entry to `viewer/lessons.json`.
 
 ## Flow
 
-1. `docs/index.html` — **Home**: pick a student (pads come from `lessons.json`).
-2. `docs/lessons.html?student=<id>` — **Lessons**: tiles for that student. Thumbnail images and
+1. `viewer/index.html` — **Home**: pick a student (pads come from `lessons.json`).
+2. `viewer/lessons.html?student=<id>` — **Lessons**: tiles for that student. Thumbnail images and
    durations come from the manifest, so this page never loads lesson PDFs or PDF.js (it only
    probes audio metadata for a lesson where `duration` is omitted).
-3. `docs/player.html?lesson=<id>&student=<id>` — **Player**: one shared page that loads the
-   lesson's PDF, MP3 and sync JSON from `docs/assets/`.
+3. `viewer/player.html?lesson=<id>&student=<id>` — **Player**: one shared page that loads the
+   lesson's PDF, MP3 and sync JSON from `viewer/assets/`.
 
 Player controls (English captions, touch-sized):
 
@@ -34,7 +34,7 @@ Player controls (English captions, touch-sized):
 
 ```
 LanguageTrainer-V1/
-├─ docs/                    ← GitHub Pages root (static, no build)
+├─ viewer/                    ← GitHub Pages root (static, no build)
 │  ├─ index.html            Home (fetches lessons.json)
 │  ├─ lessons.html          Lessons (fetches lessons.json; no PDF loading)
 │  ├─ player.html           Shared player for every lesson
@@ -59,15 +59,15 @@ LanguageTrainer-V1/
 Step-by-step instructions are in **`instruction.txt`** (includes sync format, thumbnail/duration
 helper and a test checklist). The short version:
 
-1. Put the lesson files in the matching subfolder of `docs/assets/`, using **one base name for
+1. Put the lesson files in the matching subfolder of `viewer/assets/`, using **one base name for
    all four files and the manifest `id`**. For the current lesson the base name is
    `Gr5-Hindi-Ch10-ThreeFish`:
 
    ```
-   docs/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf
-   docs/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3
-   docs/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json
-   docs/assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg
+   viewer/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf
+   viewer/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3
+   viewer/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json
+   viewer/assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg
    ```
 
    - `assets/books/` — the textbook **PDF** (needs real selectable text, not scanned images — word
@@ -84,13 +84,13 @@ helper and a test checklist). The short version:
    of PDF/audio loads):
 
    ```powershell
-   python make_thumb.py docs/assets/books/your-lesson.pdf docs/assets/thumbs/your-lesson.jpg --audio docs/assets/audio/your-lesson.mp3
+   python make_thumb.py viewer/assets/books/your-lesson.pdf viewer/assets/thumbs/your-lesson.jpg --audio viewer/assets/audio/your-lesson.mp3
    ```
 
    This writes a 220px-wide JPEG (~20 KB) and prints the `thumbnail` + `duration` fields for the
    manifest. It needs PyMuPDF (`pip install pymupdf`). If you skip this step, the tile simply
    shows the lesson numeral instead of a cover, and duration falls back to an MP3 metadata probe.
-3. Add an entry to `docs/lessons.json`:
+3. Add an entry to `viewer/lessons.json`:
 
 ```json
 {
@@ -115,7 +115,7 @@ helper and a test checklist). The short version:
    - `title` / `subtitle` — the only lesson-specific text shown. Hindi title renders with `lang`.
    - `lang` — optional BCP-47 tag (`hi`, `ta`, `fr`…); applied to the title/heading. Omit for
      English.
-   - `pdf` / `audio` / `sync` — paths relative to `docs/`; keep PDFs in `assets/books/`, audio in
+   - `pdf` / `audio` / `sync` — paths relative to `viewer/`; keep PDFs in `assets/books/`, audio in
      `assets/audio/` and sync JSON in `assets/sync/`.
    - `students` — which student ids see the tile. A student with none gets the English empty state.
    - `duration` — tile duration text (e.g. `"1:40"`). When present, Lessons does not fetch audio
@@ -144,7 +144,7 @@ PATH and is much faster with an NVIDIA GPU.
 
 ## Students
 
-Add or rename students in `docs/lessons.json`:
+Add or rename students in `viewer/lessons.json`:
 
 ```json
 "students": [
@@ -163,7 +163,7 @@ fixed accents; any other student id uses the reed accent unless you add a `.them
 block from `file://`). Serve over HTTP instead:
 
 ```powershell
-python -m http.server 8000 --directory docs
+python -m http.server 8000 --directory viewer
 # then open http://localhost:8000/
 ```
 
@@ -172,8 +172,8 @@ PDF and audio seeking may be coarse locally; GitHub Pages supports Range request
 
 ## Deploy to GitHub Pages
 
-1. `git init`, commit everything (including `docs/`), push to a GitHub repository.
-2. Repo → **Settings → Pages** → Source: *Deploy from a branch* → branch `main`, folder `/docs` → Save.
+1. `git init`, commit everything (including `viewer/`), push to a GitHub repository.
+2. Repo → **Settings → Pages** → Source: *Deploy from a branch* → branch `main`, folder `/viewer` → Save.
 3. Site: `https://<user>.github.io/<repo>/`. All URLs are relative, so sub-path hosting works.
    Assets are served as normal static files, so they're cached independently and the HTML pages
    stay tiny (~5–35 KB).
@@ -188,7 +188,7 @@ PDF and audio seeking may be coarse locally; GitHub Pages supports Range request
 - **Lessons page loads no PDFs and no PDF.js**: tile covers are small pre-rendered JPEGs
   (`thumbnail`) and durations come from the manifest, so ten lessons cost only a few hundred KB
   on Lessons. The player is the only place PDF.js (3.11.174 from cdnjs) runs; it fetches the
-  lesson PDF/MP3/sync from `docs/assets/` and needs internet access for the worker and Google
+  lesson PDF/MP3/sync from `viewer/assets/` and needs internet access for the worker and Google
   Fonts.
 - Tapping a word, pressing Prev word / Next word (or `←`/`→`), or pressing **Play current word**
   plays only that word and pauses back at its start, so pressing Play replays the same word

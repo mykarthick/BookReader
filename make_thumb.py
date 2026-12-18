@@ -2,11 +2,11 @@
 """Create a small lesson-tile thumbnail from a PDF's first page.
 
 Usage:
-  python make_thumb.py docs/assets/books/your.pdf docs/assets/thumbs/thumb_lesson2.jpg
-  python make_thumb.py docs/assets/books/your.pdf docs/assets/thumbs/thumb_lesson2.jpg --audio docs/assets/audio/your.mp3
+  python make_thumb.py viewer/assets/books/your.pdf viewer/assets/thumbs/thumb_lesson2.jpg
+  python make_thumb.py viewer/assets/books/your.pdf viewer/assets/thumbs/thumb_lesson2.jpg --audio viewer/assets/audio/your.mp3
 
 Writes a 220px-wide JPEG of page 1 (quality 72) and prints the fields to paste
-into docs/lessons.json. With --audio it also measures the MP3 duration so the
+into viewer/lessons.json. With --audio it also measures the MP3 duration so the
 Lessons page does not need to fetch audio metadata. Requires PyMuPDF.
 """
 
@@ -96,9 +96,9 @@ def render_thumbnail(pdf_path, out_path, width=220, quality=72):
 def main():
     ensure_ascii_stdout()
     ap = argparse.ArgumentParser(description="Render page 1 of a PDF as a lesson-tile thumbnail JPEG.")
-    ap.add_argument("pdf", help="source PDF, e.g. docs/assets/books/your.pdf")
-    ap.add_argument("output", help="output JPEG, e.g. docs/assets/thumbs/thumb_lesson2.jpg")
-    ap.add_argument("--audio", help="optional MP3 to measure, e.g. docs/assets/audio/your.mp3")
+    ap.add_argument("pdf", help="source PDF, e.g. viewer/assets/books/your.pdf")
+    ap.add_argument("output", help="output JPEG, e.g. viewer/assets/thumbs/thumb_lesson2.jpg")
+    ap.add_argument("--audio", help="optional MP3 to measure, e.g. viewer/assets/audio/your.mp3")
     ap.add_argument("--width", type=int, default=220, help="thumbnail width in pixels (default 220)")
     args = ap.parse_args()
 
@@ -109,9 +109,9 @@ def main():
     size = render_thumbnail(pdf, out, width=args.width)
     print(f"Wrote {out} ({size / 1024:.1f} KB, {args.width}px wide)")
 
-    print("Add to the lesson's entry in docs/lessons.json:")
+    print("Add to the lesson's entry in viewer/lessons.json:")
     try:
-        rel_out = out.resolve().relative_to(Path.cwd().resolve() / "docs").as_posix()
+        rel_out = out.resolve().relative_to(Path.cwd().resolve() / "viewer").as_posix()
         if not rel_out.startswith("assets/"):
             rel_out = "assets/thumbs/" + out.name
         print(f'  "thumbnail": "{rel_out}",')
