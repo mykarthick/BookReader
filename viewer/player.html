@@ -578,7 +578,8 @@
         // Play only this word; pause back at its start once it ends.
         const p = audio.play();
         // Pause exactly at the word's end (not on a polling interval).
-        setTimeout(maybeStopWordOnce, (w.end - startAt) * 1000);
+        const rateNow = audio.playbackRate || 1;
+        setTimeout(maybeStopWordOnce, ((w.end - startAt) / rateNow) * 1000 + 10);
         if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
       }
 
