@@ -575,8 +575,10 @@
         renderHighlight();
         updateTimeUI();
         updateWordButtons();
-        // Play only this word; tick() pauses back at its start once it ends.
+        // Play only this word; pause back at its start once it ends.
         const p = audio.play();
+        // Pause exactly at the word's end (not on a polling interval).
+        setTimeout(maybeStopWordOnce, (w.end - startAt) * 1000);
         if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
       }
 
@@ -835,7 +837,6 @@
           }
         }
       }
-      setInterval(maybeStopWordOnce, 10);
       function tick() {
         if (pdfReady) renderHighlight();
         if (audioReady) {
