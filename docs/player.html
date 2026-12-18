@@ -457,8 +457,8 @@
       let rate = DEFAULT_RATE;
       let manualBrowse = false; // suspends auto page-follow while the child browses
       let isScrubbing = false;
-      let wordOnceEnd = -1;    // >= 0 while a tapped word is playing on its own
-      let wordOnceFloor = -1;
+      let wordOnceEnd = -1;    // >= 0 while a one-shot word (tap or Prev/Next word) is playing on its own
+      let wordOnceFloor = -1; // playhead position when the one-shot ends
       let lastPrevDis = null;
       let lastNextDis = null;
       let lastCurTxt = '';
@@ -549,21 +549,26 @@
 
       function gotoWord(index) {
         if (!audioReady || index < 0 || index >= SYNC.length) return;
-        audio.pause();                        // word jumps always pause on the word
-        wordOnceEnd = -1;
+        audio.pause();                        // stop continuous playback before the one-shot word
         const w = SYNC[index];
-        audio.currentTime = w.start + WORD_EPS;
+        const startAt = w.start + WORD_EPS;
+        wordOnceFloor = startAt;
+        wordOnceEnd = w.end;
+        audio.currentTime = startAt;
         manualBrowse = false;
         if (pdfReady && w.page !== currentPage) showPage(w.page);
         renderHighlight();
         updateTimeUI();
-        updatePlayUI();
         updateWordButtons();
+        // Play only this word; tick() pauses back at its start once it ends.
+        const p = audio.play();
+        if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
       }
 
       function onPlayButton() {
         if (!audioReady) return;
         wordOnceEnd = -1;
+        wordOnceFloor = -1;
         if (audio.paused) {
           manualBrowse = false;
           const idx = wordIndexAt(audio.currentTime);
@@ -623,6 +628,7 @@
         const val = parseFloat(seek.value);
         if (isFinite(val)) {
           wordOnceEnd = -1;
+          wordOnceFloor = -1;
           audio.currentTime = val;
           const dur = audio.duration || 0;
           if (dur > 0) seek.style.setProperty('--fill', ((val / dur) * 100).toFixed(2) + '%');

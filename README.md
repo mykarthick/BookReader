@@ -23,7 +23,7 @@ Player controls (English captions, touch-sized):
 | --- | --- |
 | **Play / Pause** | Starts/stops audio. Resuming re-arms auto page-follow. Default speed is **0.50x**. |
 | **Speed** `0.50x … 1.5x` | Changes playback rate without losing position. |
-| **Prev word / Next word** | Always pauses on the target word, flips to its page and highlights it. Prev restarts the current word if more than 0.25s in. |
+| **Prev word / Next word** | Plays only the target word, flips to its page and highlights it, then pauses at the start of that word so Play resumes from it. Prev restarts the current word if more than 0.25s in. |
 | **Prev page / Next page** | Browses PDF pages independently; audio keeps playing and auto page-flip is suspended until Play, a word jump, or a word tap. |
 | **Seek bar** | Drag to seek; shows elapsed / total time. |
 | **Tap a word on the page** | Plays only that word, then pauses at the start of that word; pressing Play resumes from the same word. |
@@ -189,5 +189,5 @@ PDF and audio seeking may be coarse locally; GitHub Pages supports Range request
   on Lessons. The player is the only place PDF.js (3.11.174 from cdnjs) runs; it fetches the
   lesson PDF/MP3/sync from `docs/assets/` and needs internet access for the worker and Google
   Fonts.
-- Tapping a word plays only that word and pauses back at its start, so pressing Play replays the
-  same word before continuing normally.
+- Tapping a word — or pressing Prev word / Next word (or `←`/`→`) — plays only that word and
+  pauses back at its start, so pressing Play replays the same word before continuing normally.
