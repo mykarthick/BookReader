@@ -361,14 +361,17 @@
     </div>
 
     <div class="word-row">
-      <button id="prev-word" class="btn" type="button" disabled>
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18.5 5.4L9.6 12l8.9 6.6z" fill="currentColor"/></svg>
-        Prev word
-      </button>
       <button id="play-btn" class="play-btn" type="button" disabled>
         <svg id="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
         <svg id="icon-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6.5" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.3" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></svg>
         <span id="play-label">Play</span>
+      </button>
+      <button id="prev-word" class="btn" type="button" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18.5 5.4L9.6 12l8.9 6.6z" fill="currentColor"/></svg>
+        Prev word
+      </button>
+      <button id="play-current-word" class="btn" type="button" disabled>
+        Play current word
       </button>
       <button id="next-word" class="btn" type="button" disabled>
         Next word
@@ -459,8 +462,10 @@
       let isScrubbing = false;
       let wordOnceEnd = -1;    // >= 0 while a one-shot word (tap or Prev/Next word) is playing on its own
       let wordOnceFloor = -1; // playhead position when the one-shot ends
+      let wordOnceRateToRestore = null; // rate to restore after a forced one-shot ends
       let lastPrevDis = null;
       let lastNextDis = null;
+      let lastCurDis = null;
       let lastCurTxt = '';
       let lastSeekVal = -1;
       let lastFill = -1;
@@ -504,6 +509,12 @@
         const target = wordIndexAt(audio.currentTime) + 1;
         return target < SYNC.length ? target : -1;
       }
+      function currentWordIndex() {
+        const w = activeWordAt(audio.currentTime);
+        if (w) return SYNC.indexOf(w);
+        const idx = wordIndexAt(audio.currentTime);
+        return idx >= 0 ? idx + 1 : -1;
+      }
 
       // ---------- Audio ----------
       const rateButtons = Array.prototype.slice.call(document.querySelectorAll('.chip-btn'));
@@ -545,6 +556,9 @@
         const nextDis = nextWordTarget() < 0;
         if (prevDis !== lastPrevDis) { $('prev-word').disabled = prevDis; lastPrevDis = prevDis; }
         if (nextDis !== lastNextDis) { $('next-word').disabled = nextDis; lastNextDis = nextDis; }
+        const curIdx = currentWordIndex();
+        const curDis = curIdx < 0 || curIdx >= SYNC.length;
+        if (curDis !== lastCurDis) { $('play-current-word').disabled = curDis; lastCurDis = curDis; }
       }
 
       function gotoWord(index) {
@@ -584,6 +598,15 @@
       $('play-btn').addEventListener('click', onPlayButton);
       $('prev-word').addEventListener('click', function () { gotoWord(prevWordTarget()); });
       $('next-word').addEventListener('click', function () { gotoWord(nextWordTarget()); });
+      $('play-current-word').addEventListener('click', function () {
+        const idx = currentWordIndex();
+        if (idx < 0 || idx >= SYNC.length) return;
+        if (wordOnceRateToRestore === null) {
+          wordOnceRateToRestore = audio.playbackRate;
+        }
+        applyRate(0.5);
+        gotoWord(idx);
+      });
 
       rateButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -809,6 +832,10 @@
             updatePlayUI();
             updateTimeUI();
             updateWordButtons();
+            if (wordOnceRateToRestore !== null) {
+              applyRate(wordOnceRateToRestore);
+              wordOnceRateToRestore = null;
+            }
           }
           updateTimeUI();
           updateWordButtons();

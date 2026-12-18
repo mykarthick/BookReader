@@ -195,6 +195,8 @@ Checklist:
   - Audio plays in sync: the current word is highlighted.
   - Prev/Next word plays only the target word, flips to its page and pauses at
     the start of that word; pressing Play resumes from it. Same for Left/Right arrows.
+  - Play current word plays only the current word at 0.50x and
+    pauses at its start; the previous speed is restored afterward.
   - Tapping a word plays only that word and pauses at its start; pressing
     Play continues from that same word.
   - Prev/Next page browses the PDF while audio keeps playing.
