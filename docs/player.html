@@ -277,15 +277,16 @@
       .page-row { justify-content: flex-start; gap: 10px; }
       .speed-row { flex-wrap: nowrap; }
     }
-    @media (max-width: 480px) {
+    @media (max-width: 767px) {
+      .stage { padding: 8px 8px 12px; }
       .p-head { gap: 8px; }
       .p-title { font-size: 18px; }
       .dock { padding: 10px; border-radius: 22px; }
-      .btn { padding: 0 10px; font-size: 14px; gap: 4px; }
-      .word-row { gap: 6px; }
-      .play-btn { min-width: 110px; padding: 0 16px; font-size: 17px; }
-      .chip-btn { padding: 0 9px; font-size: 14px; }
-      .chips { gap: 5px; }
+      .btn { padding: 0 8px; font-size: 12px; gap: 3px; min-height: 44px; }
+      .word-row { gap: 4px; }
+      .play-btn { min-width: 90px; padding: 0 12px; font-size: 14px; min-height: 52px; }
+      .chip-btn { padding: 0 7px; font-size: 12px; }
+      .chips { gap: 4px; }
     }
 
     /* ---------- Loading overlay ---------- */

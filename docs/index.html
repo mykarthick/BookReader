@@ -115,6 +115,11 @@
       .pad:hover { transform: translateY(-3px); }
     }
     .pad:active { transform: scale(0.96); }
+    @media (max-width: 767px) {
+      .pad { width: min(78vw, 336px); }
+      .pads { gap: clamp(16px, 5vmin, 40px); }
+      .headline { font-size: clamp(36px, 10vmin, 64px); }
+    }
     .pad-name {
       max-width: 100%;
       font-family: 'Mukta', system-ui, -apple-system, sans-serif;

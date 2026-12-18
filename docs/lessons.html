@@ -163,6 +163,11 @@
     }
     .empty-en { margin: 0 0 16px; font: 500 17px/1.4 'Mukta', system-ui, sans-serif; color: var(--reed); }
     :focus-visible { outline: 3px solid var(--reed); outline-offset: 3px; }
+    @media (max-width: 767px) {
+      .tile { padding: 14px; gap: 12px; }
+      .thumb { width: 64px; }
+      .tile h2 { font-size: clamp(20px, 5vmin, 28px); }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
