@@ -1,0 +1,21 @@
+{
+  "students": [
+    { "id": "raksha", "name": "Raksha" },
+    { "id": "harish", "name": "Harish" }
+  ],
+  "lessons": [
+    {
+      "id": "Gr5-Hindi-Ch10-ThreeFish",
+      "number": 1,
+      "title": "तीन मछलियाँ",
+      "subtitle": "Three Fish",
+      "lang": "hi",
+      "pdf": "assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf",
+      "audio": "assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3",
+      "sync": "assets/sync/Gr5-Hindi-Ch10-ThreeFish.json",
+      "duration": "16:05",
+      "thumbnail": "assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg",
+      "students": ["raksha", "harish"]
+    }
+  ]
+}

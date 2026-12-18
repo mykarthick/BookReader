@@ -1,0 +1,236 @@
+HOW TO CREATE A NEW LESSON
+==========================
+
+This project is a static, zero-build read-along app. The deployable site is the
+docs/ folder; there is no script to run and no HTML to edit when adding a lesson.
+A lesson is:
+
+  1. a textbook PDF (must have real, selectable text - not scanned images),
+  2. an MP3 narration of that page/text,
+  3. a sync JSON that says when each PDF word is spoken, and
+  4. one entry in docs/lessons.json.
+
+Optional but recommended: a small page-1 thumbnail JPEG and the duration text,
+so the Lessons page never has to download the PDF or MP3 just to draw a tile.
+
+Everything is loaded by the shared player:
+  docs/player.html?lesson=<lesson-id>&student=<student-id>
+
+Current working example: lesson id Gr5-Hindi-Ch10-ThreeFish in docs/lessons.json,
+with files docs/assets/books/Gr5-Hindi-Ch10-ThreeFish.pdf,
+docs/assets/audio/Gr5-Hindi-Ch10-ThreeFish.mp3,
+docs/assets/sync/Gr5-Hindi-Ch10-ThreeFish.json and
+docs/assets/thumbs/Gr5-Hindi-Ch10-ThreeFish.jpg.
+
+
+1. PREPARE THE PDF
+------------------
+- Use the chapter/page PDF from the textbook.
+- It must contain a text layer. In a PDF viewer you should be able to select
+  individual words. Scanned/image-only PDFs will NOT work: the player needs
+  word bounding boxes from the text layer (run OCR first if necessary).
+- The player can display every page of the PDF. You only need sync entries for
+  the pages you actually narrate; other pages remain browsable with no
+  highlighting.
+- Page numbers in the sync JSON are 1-based (first page = 1).
+
+
+2. PRODUCE THE MP3 AND SYNC JSON
+--------------------------------
+The pipeline is build_sync.py in the project root. It:
+  - extracts words + bounding boxes with PyMuPDF,
+  - generates narration with edge-tts (page by page, joined into one MP3),
+  - aligns word timings with WhisperX,
+  - maps the timings back to the PDF words and writes the sync JSON.
+
+Do not overwrite existing assets with it. Edit the constants at the top (or copy
+it to a scratch folder and adjust the paths):
+
+  PDF_PATH          = "docs/assets/books/your-lesson.pdf"
+  OUTPUT_AUDIO      = "docs/assets/audio/your-lesson.mp3"
+  OUTPUT_JSON       = "docs/assets/sync/your-lesson.json"
+  PAGES_TO_PROCESS  = None         # None/"all" = every page; or a list of page numbers
+  VOICE             = "hi-IN-SwaraNeural"   # change for other languages/voices
+  SPEED_RATE        = "-10%"       # slower/faster narration
+  DEVICE            = "cpu"        # or "cuda" if PyTorch has CUDA support
+  LANGUAGE_CODE     = "hi"         # WhisperX alignment language; change per language
+
+PAGES_TO_PROCESS is a list of 1-based page numbers, NOT a page count:
+  None (or "all") -> narrate the whole PDF
+  [12]            -> only page 12
+  [1, 2, 3]       -> pages 1, 2 and 3
+
+When multiple pages are selected, each page is synthesized separately and the
+MP3 frames are joined into a single MP3; sync times are shifted to match the
+combined audio. If you copy the script into a scratch folder, adjust the paths
+to point at the project's docs/assets/ folders.
+
+Then run:
+  python build_sync.py
+
+Requirements: install with `pip install -r requirements.txt` (pymupdf, edge-tts,
+whisperx), plus ffmpeg on PATH. WhisperX alignment is much faster with an NVIDIA
+GPU. For a different language also change LANGUAGE_CODE at the top.
+
+Any other method is fine as long as it produces the same JSON shape.
+
+SYNC JSON FORMAT
+----------------
+A JSON array sorted by start time. Each entry:
+
+  {
+    "page": 1,
+    "word": "मछली",
+    "start": 0.321,
+    "end": 0.582,
+    "bbox": [x0, y0, x1, y1]
+  }
+
+  page   - 1-based PDF page number.
+  word   - the word as it appears in the PDF text (informational only).
+  start  - seconds in the MP3 when the word starts.
+  end    - seconds in the MP3 when the word ends.
+  bbox   - word rectangle in PDF points (what PyMuPDF's
+           page.get_text("words") returns), origin at the page's top-left.
+
+IMPORTANT: tapping a word on the page is matched by page + bbox, not by the
+"word" string. The bbox must be the exact PDF point rectangle, otherwise taps
+will miss the word. Times must be in seconds and sorted by start.
+
+A single lesson can use one MP3 per PDF (as the current lesson does) or any
+audio file that matches the sync times; the player treats the MP3 as one
+continuous track.
+
+
+3. MAKE THE THUMBNAIL AND DURATION (RECOMMENDED)
+------------------------------------------------
+Use the helper in the project root:
+
+  python make_thumb.py docs/assets/books/your-lesson.pdf docs/assets/thumbs/your-lesson.jpg --audio docs/assets/audio/your-lesson.mp3
+
+It writes a 220px-wide page-1 JPEG (about 15-25 KB) and prints the fields to
+paste into docs/lessons.json, for example:
+
+  "thumbnail": "assets/thumbs/your-lesson.jpg",
+  "duration": "16:05",
+
+Needs PyMuPDF (pip install pymupdf). If you skip this step, the lesson still
+works: the tile shows the lesson number instead of a cover, and the Lessons
+page falls back to reading the MP3 metadata for the duration.
+
+
+4. ADD THE LESSON TO docs/lessons.json
+--------------------------------------
+Open docs/lessons.json and append an object to "lessons":
+
+  {
+    "id": "lesson2",
+    "number": 2,
+    "title": "पाठ का शीर्षक",
+    "subtitle": "English subtitle",
+    "lang": "hi",
+    "pdf": "assets/books/your-lesson.pdf",
+    "audio": "assets/audio/your-lesson.mp3",
+    "sync": "assets/sync/your-lesson.json",
+    "duration": "16:05",
+    "thumbnail": "assets/thumbs/your-lesson.jpg",
+    "students": ["raksha"]
+  }
+
+Fields:
+  id         unique, lowercase letters/digits/hyphen; used in the URL
+             player.html?lesson=<id>. Never reuse an id.
+  number     number shown on the tile. Optional; defaults to position in list.
+  title      lesson title in the lesson's language (the only lesson-specific
+             text shown by the app).
+  subtitle   short English subtitle shown under the title.
+  lang       optional BCP-47 language tag (hi, ta, fr, ...) applied to the
+             title so the browser renders it with the right font/shaping.
+             Omit for English.
+  pdf        PDF path relative to docs/, e.g. assets/books/your-lesson.pdf.
+  audio      MP3 path relative to docs/, e.g. assets/audio/your-lesson.mp3.
+  sync       sync JSON path relative to docs/, e.g. assets/sync/your-lesson.json.
+  duration   optional tile duration text, e.g. "1:40". If present, Lessons
+             makes no audio request. If omitted, it probes MP3 metadata.
+  thumbnail  optional page-1 cover JPEG in assets/thumbs/. If omitted or
+             broken, the tile shows the lesson numeral.
+  students   array of student ids that should see this lesson. Students not
+             listed will not see the tile.
+
+The order of the "lessons" array is the order shown on the Lessons page.
+
+ADDING OR RENAMING STUDENTS
+---------------------------
+Students live in the same file:
+
+  "students": [
+    { "id": "raksha", "name": "Raksha" },
+    { "id": "harish", "name": "Harish" }
+  ]
+
+Home and Lessons update automatically. Raksha and Harish have fixed accent
+colors (lotus pink and marigold); any new student id uses the default reed
+accent unless you add matching .theme-<id> (Lessons/Player) and .pad-<id>
+(Home) CSS rules.
+
+
+6. TEST LOCALLY
+---------------
+Serve docs/ over HTTP (file:// is not supported - the browser blocks the
+manifest/PDF/sync fetches):
+
+  python -m http.server 8000 --directory docs
+  # open http://localhost:8000/
+
+Note: Python's built-in server does not support HTTP Range requests, so audio
+seeking and word jumps can misbehave locally. Use a Range-capable static
+server for realistic testing (GitHub Pages supports Range). A minimal option is
+to use any dev server that supports Range, e.g. `npx serve docs`.
+
+Checklist:
+  - Home shows the student pads.
+  - Lessons page shows the new tile, its thumbnail and duration.
+  - Clicking the tile opens player.html?lesson=<id>&student=<student-id>.
+  - Player loads the PDF and audio; default speed is 0.50x.
+  - Audio plays in sync: the current word is highlighted.
+  - Prev/Next word pauses on the target word and flips to its page.
+  - Tapping a word plays only that word and pauses at its start; pressing
+    Play continues from that same word.
+  - Prev/Next page browses the PDF while audio keeps playing.
+  - Console has no errors (check the browser devtools).
+
+
+7. DEPLOY
+---------
+Commit the new files under docs/assets/ (books/, audio/, sync/, thumbs/) and the
+updated docs/lessons.json, then push. If GitHub Pages is already configured to
+serve the /docs folder, the new lesson appears after the deploy - no build, no
+HTML edits. All URLs are relative, so sub-path hosting
+(https://<user>.github.io/<repo>/) works.
+
+The Lessons and Player pages use PDF.js 3.11.174 from cdnjs and Google Fonts,
+so the device needs internet access. PDF.js runs only in the player; Lessons
+loads just lessons.json plus the small thumbnail images.
+
+
+TROUBLESHOOTING
+---------------
+- No words highlight / taps miss:
+  The PDF has no text layer, bboxes are wrong, or page numbers are 0-based.
+  Verify with PyMuPDF that page.get_text("words") returns words for that page.
+- Audio and words drift apart:
+  The sync JSON was aligned to a different MP3, or times are milliseconds
+  instead of seconds. Regenerate the sync from the same MP3.
+- Tile shows the number instead of a cover:
+  "thumbnail" is missing, the path is wrong, or the JPEG failed to load.
+- Tile shows no duration:
+  Add "duration" to the manifest, or ensure the MP3 is reachable and valid.
+- Lesson not listed for a student:
+  Add that student id to the lesson's "students" array.
+- Error overlay "Couldn't open this lesson...":
+  Wrong lesson id, or the PDF/audio/sync path is wrong. Check the Network tab.
+- "No lessons yet":
+  The student exists but no lesson lists them, or lessons.json failed to load.
+- Page looks stale after editing JSON:
+  Hard-reload (Ctrl+Shift+R); lessons.json is fetched with cache: 'no-cache'
+  but the HTML itself may be cached.

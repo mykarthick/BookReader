@@ -1,0 +1,25 @@
+# Python packages for the lesson-building helpers:
+#   build_sync.py  - extract PDF words, generate narration, align word timings
+#   make_thumb.py  - render a PDF page-1 thumbnail, measure MP3 duration
+#
+# The static site in docs/ needs no Python packages at runtime; these are only
+# for preparing a new lesson's audio, sync JSON and thumbnail.
+#
+# Install with:
+#   python -m pip install -r requirements.txt
+#
+# ffmpeg is also required by WhisperX for audio decoding and is not a Python
+# package (install it separately, e.g. winget install Gyan.FFmpeg).
+#
+# For NVIDIA GPU acceleration, install the torch/torchaudio CUDA wheels for
+# your driver first (see https://pytorch.org/get-started/locally/), then:
+#   pip install -r requirements.txt
+
+# PDF text extraction and page rendering
+PyMuPDF>=1.24
+
+# Narration generation (edge-tts)
+edge-tts>=6.1
+
+# Word-level forced alignment
+whisperx>=3.1

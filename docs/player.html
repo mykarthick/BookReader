@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E3536">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Lesson</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230E3536'/%3E%3Ccircle cx='11' cy='16' r='6' fill='%23F26D8D'/%3E%3Ccircle cx='21' cy='16' r='6' fill='%23F5A83B'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pond: #0E3536;
+      --water: #17564F;
+      --water-hi: #1E655C;
+      --paper: #F1F5EC;
+      --reed: #8FD6BF;
+      --lotus: #F26D8D;
+      --marigold: #F5A83B;
+      --accent: var(--reed);
+    }
+    .theme-raksha { --accent: var(--lotus); }
+    .theme-harish { --accent: var(--marigold); }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { height: 100%; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--pond);
+      color: var(--paper);
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    button { font-family: inherit; }
+
+    /* ---------- Header ---------- */
+    .p-head {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: max(10px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
+    }
+    .pill-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 48px;
+      padding: 0 18px 0 12px;
+      border-radius: 999px;
+      background: var(--water);
+      color: var(--paper);
+      font: 600 16px/1 'Mukta', system-ui, sans-serif;
+      text-decoration: none;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .pill-btn svg { width: 20px; height: 20px; flex: 0 0 auto; }
+    @media (hover: hover) { .pill-btn:hover { background: var(--water-hi); } }
+    .pill-btn:active { transform: scale(0.97); }
+    .p-title {
+      margin: 0;
+      flex: 1 1 auto;
+      min-width: 0;
+      font: 600 22px/1.25 'Mukta', 'Kohinoor Devanagari', 'Noto Sans Devanagari', system-ui, sans-serif;
+      color: var(--paper);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--water);
+      color: var(--paper);
+      font: 600 16px/1 'Mukta', system-ui, sans-serif;
+      white-space: nowrap;
+    }
+    .chip-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+
+    /* ---------- Stage ---------- */
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 8px 16px 20px;
+    }
+    #page-wrapper {
+      position: relative;
+      flex: 0 0 auto;
+      background: #fff;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      cursor: pointer;
+    }
+    #pdf-canvas { display: block; }
+    #highlight-box {
+      position: absolute;
+      display: none;
+      background: rgba(255, 204, 51, 0.45);
+      border-bottom: 3px solid #E08A00;
+      border-radius: 3px;
+      pointer-events: none;
+      transition: left 0.07s linear, top 0.07s linear, width 0.07s linear, height 0.07s linear;
+      will-change: left, top, width, height;
+    }
+
+    /* ---------- Dock ---------- */
+    .dock {
+      flex: 0 0 auto;
+      margin: 0 max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      background: var(--water);
+      border-radius: 28px;
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-areas: "page" "word" "seek" "speed";
+      gap: 10px;
+    }
+    .page-row { grid-area: page; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .word-row { grid-area: word; display: flex; align-items: center; justify-content: center; gap: clamp(10px, 2.4vmin, 22px); }
+    .seek-row { grid-area: seek; display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .speed-row { grid-area: speed; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(241, 245, 236, 0.22);
+      background: rgba(241, 245, 236, 0.06);
+      color: var(--paper);
+      font: 600 16px/1 'Mukta', system-ui, sans-serif;
+      white-space: nowrap;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .btn .ic { width: 20px; height: 20px; flex: 0 0 auto; }
+    @media (hover: hover) { .btn:not(:disabled):hover { background: rgba(241, 245, 236, 0.14); } }
+    .btn:not(:disabled):active { transform: scale(0.97); }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 60px;
+      min-width: 152px;
+      padding: 0 26px;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--pond);
+      font: 700 19px/1 'Mukta', system-ui, sans-serif;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .play-btn svg { width: 22px; height: 22px; flex: 0 0 auto; }
+    @media (hover: hover) { .play-btn:not(:disabled):hover { filter: brightness(1.06); } }
+    .play-btn:not(:disabled):active { transform: scale(0.97); }
+
+    .page-ind {
+      font: 600 16px/1 'Mukta', system-ui, sans-serif;
+      color: var(--reed);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .time {
+      flex: 0 0 auto;
+      min-width: 38px;
+      font: 600 14px/1 'Mukta', system-ui, sans-serif;
+      color: var(--reed);
+      font-variant-numeric: tabular-nums;
+    }
+    .time:last-child { text-align: right; }
+
+    .seek {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 32px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      --fill: 0%;
+      touch-action: none;
+    }
+    .seek::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--accent) 0 var(--fill), rgba(241, 245, 236, 0.18) var(--fill) 100%);
+    }
+    .seek::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -8px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 4px solid var(--accent);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .seek::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(241, 245, 236, 0.18); }
+    .seek::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
+    .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 4px solid var(--accent); }
+
+    .speed-label { font: 600 15px/1 'Mukta', system-ui, sans-serif; color: var(--reed); }
+    .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chip-btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(241, 245, 236, 0.22);
+      background: transparent;
+      color: var(--paper);
+      font: 600 15px/1 'Mukta', system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .chip-btn:active { transform: scale(0.96); }
+    .chip-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--pond);
+    }
+
+    button:disabled, .seek:disabled { opacity: 0.35; cursor: default; }
+    :focus-visible { outline: 3px solid var(--reed); outline-offset: 3px; }
+
+    /* ---------- Landscape: dock in two rows ---------- */
+    @media (orientation: landscape) and (min-width: 900px) {
+      .dock {
+        grid-template-columns: auto 1fr;
+        grid-template-areas: "page word" "speed seek";
+        align-items: center;
+        column-gap: 22px;
+        row-gap: 8px;
+      }
+      .page-row { justify-content: flex-start; gap: 10px; }
+      .speed-row { flex-wrap: nowrap; }
+    }
+    @media (max-width: 480px) {
+      .p-head { gap: 8px; }
+      .p-title { font-size: 18px; }
+      .dock { padding: 10px; border-radius: 22px; }
+      .btn { padding: 0 10px; font-size: 14px; gap: 4px; }
+      .word-row { gap: 6px; }
+      .play-btn { min-width: 110px; padding: 0 16px; font-size: 17px; }
+      .chip-btn { padding: 0 9px; font-size: 14px; }
+      .chips { gap: 5px; }
+    }
+
+    /* ---------- Loading overlay ---------- */
+    .loading {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: var(--pond);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.3s ease;
+    }
+    .loading.done { opacity: 0; pointer-events: none; }
+    .loading-box {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      max-width: 420px;
+      font: 600 19px/1.45 'Mukta', system-ui, sans-serif;
+      color: var(--paper);
+    }
+    .spinner {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      border: 3px solid rgba(241, 245, 236, 0.22);
+      border-top-color: var(--accent);
+      animation: spin 0.9s linear infinite;
+    }
+    .loading.error .spinner { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body class="player">
+
+  <header class="p-head">
+    <a id="back-link" class="pill-btn" href="index.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Lessons
+    </a>
+    <h1 id="lesson-title" class="p-title"></h1>
+    <span id="student-chip" class="chip" hidden>
+      <span class="chip-dot" aria-hidden="true"></span>
+      <span id="student-name"></span>
+    </span>
+  </header>
+
+  <main id="stage" class="stage">
+    <div id="page-wrapper" title="Tap a word to play from there">
+      <canvas id="pdf-canvas" aria-label="Textbook page"></canvas>
+      <div id="highlight-box" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <footer class="dock" aria-label="Playback controls">
+    <div class="page-row">
+      <button id="prev-page" class="btn" type="button" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Prev page
+      </button>
+      <span id="page-indicator" class="page-ind">Page 1 / 1</span>
+      <button id="next-page" class="btn" type="button" disabled>
+        Next page
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+
+    <div class="word-row">
+      <button id="prev-word" class="btn" type="button" disabled>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M18.5 5.4L9.6 12l8.9 6.6z" fill="currentColor"/></svg>
+        Prev word
+      </button>
+      <button id="play-btn" class="play-btn" type="button" disabled>
+        <svg id="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        <svg id="icon-pause" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6.5" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.3" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></svg>
+        <span id="play-label">Play</span>
+      </button>
+      <button id="next-word" class="btn" type="button" disabled>
+        Next word
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 5.4L14.4 12l-8.9 6.6z" fill="currentColor"/></svg>
+      </button>
+    </div>
+
+    <div class="seek-row">
+      <span id="time-cur" class="time">0:00</span>
+      <input id="seek" class="seek" type="range" min="0" max="100" step="0.01" value="0" aria-label="Seek" disabled>
+      <span id="time-total" class="time">0:00</span>
+    </div>
+
+    <div class="speed-row">
+      <span class="speed-label" id="speed-label">Speed</span>
+      <div class="chips" role="group" aria-labelledby="speed-label">
+        <button type="button" class="chip-btn" data-rate="0.5" aria-pressed="true">0.50x</button>
+        <button type="button" class="chip-btn" data-rate="0.75" aria-pressed="false">0.75x</button>
+        <button type="button" class="chip-btn" data-rate="1" aria-pressed="false">1.0x</button>
+        <button type="button" class="chip-btn" data-rate="1.25" aria-pressed="false">1.25x</button>
+        <button type="button" class="chip-btn" data-rate="1.5" aria-pressed="false">1.5x</button>
+      </div>
+    </div>
+  </footer>
+
+  <div id="loading" class="loading" role="status" aria-live="polite">
+    <div class="loading-box">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loading-text">Opening lesson…</span>
+    </div>
+  </div>
+
+  <audio id="audio" preload="auto" playsinline hidden></audio>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = function (id) { return document.getElementById(id); };
+      const DEFAULT_RATE = 0.5;
+      const WORD_EPS = 0.01;          // nudge past a word's start boundary
+      const RESTART_THRESHOLD = 0.25; // prev word restarts current word if past this
+
+      const params = new URLSearchParams(location.search);
+      const manifestUrl = new URL('lessons.json', location.href);
+      let SYNC = [];
+      let loadFailed = false;
+
+      const audio = $('audio');
+      const stage = $('stage');
+      const pageWrapper = $('page-wrapper');
+      const canvas = $('pdf-canvas');
+      const ctx = canvas.getContext('2d');
+      const highlightBox = $('highlight-box');
+      const seek = $('seek');
+      const loadingEl = $('loading');
+
+      // ---------- Student & chrome ----------
+      function setupChrome(student, lesson) {
+        if (student) {
+          document.body.classList.add('theme-' + student.id);
+          $('back-link').href = 'lessons.html?student=' + encodeURIComponent(student.id);
+          $('student-name').textContent = student.name;
+          $('student-chip').hidden = false;
+        } else {
+          $('back-link').href = 'index.html';
+          $('student-chip').hidden = true;
+        }
+        if (lesson) {
+          document.title = lesson.title || 'Lesson';
+          $('lesson-title').textContent = lesson.title || '';
+          if (lesson.lang) $('lesson-title').lang = lesson.lang;
+        }
+      }
+
+      // ---------- State ----------
+      let pdfDoc = null;
+      let pdfReady = false;
+      let numPages = 0;
+      let currentPage = 1;
+      let k = 1;               // CSS px per PDF unit for the current render
+      let renderSeq = 0;
+      let renderTask = null;
+      let audioReady = false;
+      let rate = DEFAULT_RATE;
+      let manualBrowse = false; // suspends auto page-follow while the child browses
+      let isScrubbing = false;
+      let wordOnceEnd = -1;    // >= 0 while a tapped word is playing on its own
+      let wordOnceFloor = -1;
+      let lastPrevDis = null;
+      let lastNextDis = null;
+      let lastCurTxt = '';
+      let lastSeekVal = -1;
+      let lastFill = -1;
+
+      // ---------- Helpers ----------
+      function fmt(t) {
+        if (!isFinite(t) || t < 0) t = 0;
+        const m = Math.floor(t / 60);
+        const s = Math.floor(t % 60);
+        return m + ':' + String(s).padStart(2, '0');
+      }
+
+      function assetUrl(path) {
+        return new URL(path, manifestUrl).href;
+      }
+
+      // ---------- Sync lookups ----------
+      // Index of the last synced word whose start <= t, or -1 before the first word.
+      function wordIndexAt(t) {
+        let lo = 0, hi = SYNC.length - 1, idx = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (SYNC[mid].start <= t) { idx = mid; lo = mid + 1; }
+          else hi = mid - 1;
+        }
+        return idx;
+      }
+      function activeWordAt(t) {
+        const idx = wordIndexAt(t);
+        if (idx < 0) return null;
+        return t <= SYNC[idx].end ? SYNC[idx] : null;
+      }
+      function prevWordTarget() {
+        const t = audio.currentTime;
+        const idx = wordIndexAt(t);
+        if (idx < 0) return -1;
+        if (t - SYNC[idx].start > RESTART_THRESHOLD) return idx;
+        return idx - 1;
+      }
+      function nextWordTarget() {
+        const target = wordIndexAt(audio.currentTime) + 1;
+        return target < SYNC.length ? target : -1;
+      }
+
+      // ---------- Audio ----------
+      const rateButtons = Array.prototype.slice.call(document.querySelectorAll('.chip-btn'));
+
+      function applyRate(r) {
+        rate = r;
+        audio.defaultPlaybackRate = r;
+        audio.playbackRate = r;
+        rateButtons.forEach(function (btn) {
+          btn.setAttribute('aria-pressed', String(parseFloat(btn.dataset.rate) === r));
+        });
+      }
+
+      function updatePlayUI() {
+        const playing = !audio.paused && !audio.ended;
+        $('play-label').textContent = playing ? 'Pause' : 'Play';
+        $('icon-play').hidden = playing;
+        $('icon-pause').hidden = !playing;
+      }
+
+      function updateTimeUI() {
+        const cur = audio.currentTime || 0;
+        const curTxt = fmt(cur);
+        if (curTxt !== lastCurTxt) { $('time-cur').textContent = curTxt; lastCurTxt = curTxt; }
+        const dur = audio.duration || 0;
+        if (!isScrubbing && dur > 0) {
+          const v = Math.min(dur, cur);
+          if (Math.abs(v - lastSeekVal) > 0.04) { seek.value = String(v); lastSeekVal = v; }
+          const pct = Math.max(0, Math.min(100, (v / dur) * 100));
+          if (Math.abs(pct - lastFill) > 0.05) {
+            seek.style.setProperty('--fill', pct.toFixed(2) + '%');
+            lastFill = pct;
+          }
+        }
+      }
+
+      function updateWordButtons() {
+        const prevDis = prevWordTarget() < 0;
+        const nextDis = nextWordTarget() < 0;
+        if (prevDis !== lastPrevDis) { $('prev-word').disabled = prevDis; lastPrevDis = prevDis; }
+        if (nextDis !== lastNextDis) { $('next-word').disabled = nextDis; lastNextDis = nextDis; }
+      }
+
+      function gotoWord(index) {
+        if (!audioReady || index < 0 || index >= SYNC.length) return;
+        audio.pause();                        // word jumps always pause on the word
+        wordOnceEnd = -1;
+        const w = SYNC[index];
+        audio.currentTime = w.start + WORD_EPS;
+        manualBrowse = false;
+        if (pdfReady && w.page !== currentPage) showPage(w.page);
+        renderHighlight();
+        updateTimeUI();
+        updatePlayUI();
+        updateWordButtons();
+      }
+
+      function onPlayButton() {
+        if (!audioReady) return;
+        wordOnceEnd = -1;
+        if (audio.paused) {
+          manualBrowse = false;
+          const idx = wordIndexAt(audio.currentTime);
+          const w = idx >= 0 ? SYNC[idx] : null;
+          if (pdfReady && w && w.page !== currentPage) showPage(w.page);
+          const p = audio.play();
+          if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
+        } else {
+          audio.pause();
+        }
+      }
+
+      $('play-btn').addEventListener('click', onPlayButton);
+      $('prev-word').addEventListener('click', function () { gotoWord(prevWordTarget()); });
+      $('next-word').addEventListener('click', function () { gotoWord(nextWordTarget()); });
+
+      rateButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyRate(parseFloat(btn.dataset.rate));
+        });
+      });
+
+      audio.addEventListener('play', function () {
+        applyRate(rate); // some iOS versions reset the rate when playback starts
+        updatePlayUI();
+      });
+      audio.addEventListener('pause', updatePlayUI);
+      audio.addEventListener('ended', function () { updatePlayUI(); });
+
+      audio.addEventListener('loadedmetadata', function () {
+        audioReady = true;
+        const dur = audio.duration;
+        if (isFinite(dur) && dur > 0) {
+          seek.max = String(dur);
+          $('time-total').textContent = fmt(dur);
+        }
+        $('play-btn').disabled = false;
+        seek.disabled = false;
+        applyRate(DEFAULT_RATE);
+        updatePlayUI();
+        updateTimeUI();
+        updateWordButtons();
+      });
+      audio.addEventListener('error', function () {
+        console.error('Audio failed to load');
+        if (!audioReady) showLoadError();
+      });
+
+      audio.addEventListener('timeupdate', function () {
+        if (audioReady) { updateTimeUI(); updateWordButtons(); }
+      });
+
+      // Seek bar
+      seek.addEventListener('pointerdown', function () { isScrubbing = true; });
+      seek.addEventListener('input', function () {
+        if (!audioReady) return;
+        const val = parseFloat(seek.value);
+        if (isFinite(val)) {
+          wordOnceEnd = -1;
+          audio.currentTime = val;
+          const dur = audio.duration || 0;
+          if (dur > 0) seek.style.setProperty('--fill', ((val / dur) * 100).toFixed(2) + '%');
+          lastSeekVal = -1;
+          lastFill = -1;
+        }
+      });
+      function endScrub() {
+        if (isScrubbing) { isScrubbing = false; lastSeekVal = -1; lastFill = -1; }
+      }
+      seek.addEventListener('change', endScrub);
+      seek.addEventListener('pointerup', endScrub);
+      seek.addEventListener('pointercancel', endScrub);
+      seek.addEventListener('touchend', endScrub);
+
+      // ---------- Highlight ----------
+      function placeHighlight(word) {
+        if (!word || word.page !== currentPage) {
+          highlightBox.style.display = 'none';
+          return;
+        }
+        const b = word.bbox;
+        highlightBox.style.display = 'block';
+        highlightBox.style.left = (b[0] * k) + 'px';
+        highlightBox.style.top = (b[1] * k) + 'px';
+        highlightBox.style.width = ((b[2] - b[0]) * k) + 'px';
+        highlightBox.style.height = ((b[3] - b[1]) * k) + 'px';
+      }
+      function renderHighlight() {
+        placeHighlight(activeWordAt(audio.currentTime));
+      }
+
+      // ---------- PDF ----------
+      function computeScale(page) {
+        const base = page.getViewport({ scale: 1 });
+        const cs = getComputedStyle(stage);
+        const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const byWidth = availW / base.width;
+        // Fit width, but cap the page at 1.5x the stage height so landscape
+        // stays a short scroll instead of a very long one.
+        const byHeightCap = (availH * 1.5) / base.height;
+        const scale = Math.max(0.2, Math.min(byWidth, byHeightCap));
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        return { scale: scale, cssW: Math.floor(base.width * scale), cssH: Math.floor(base.height * scale), dpr: dpr };
+      }
+
+      function updatePageUI() {
+        $('page-indicator').textContent = 'Page ' + currentPage + ' / ' + numPages;
+        $('prev-page').disabled = !pdfReady || currentPage <= 1;
+        $('next-page').disabled = !pdfReady || currentPage >= numPages;
+      }
+
+      async function showPage(num, opts) {
+        opts = opts || {};
+        if (!pdfDoc) return;
+        num = Math.max(1, Math.min(numPages, num));
+        currentPage = num;           // update synchronously so the follow loop won't retrigger
+        updatePageUI();
+        const seq = ++renderSeq;
+        try {
+          const page = await pdfDoc.getPage(num);
+          if (seq !== renderSeq) return;
+          if (renderTask) {
+            try { renderTask.cancel(); } catch (e) { /* ignore */ }
+            renderTask = null;
+          }
+          const m = computeScale(page);
+          const viewport = page.getViewport({ scale: m.scale * m.dpr });
+          canvas.width = Math.floor(m.cssW * m.dpr);
+          canvas.height = Math.floor(m.cssH * m.dpr);
+          canvas.style.width = m.cssW + 'px';
+          canvas.style.height = m.cssH + 'px';
+          pageWrapper.style.width = m.cssW + 'px';
+          pageWrapper.style.height = m.cssH + 'px';
+          k = m.scale;
+          const task = page.render({ canvasContext: ctx, viewport: viewport });
+          renderTask = task;
+          await task.promise;
+          if (seq !== renderSeq) return;
+          renderTask = null;
+          renderHighlight();
+          if (opts.scrollTop !== false) stage.scrollTop = 0;
+        } catch (err) {
+          if (err && err.name === 'RenderingCancelledException') return;
+          console.error('Page render failed', err);
+        }
+      }
+
+      $('prev-page').addEventListener('click', function () {
+        if (currentPage > 1) { manualBrowse = true; showPage(currentPage - 1); }
+      });
+      $('next-page').addEventListener('click', function () {
+        if (currentPage < numPages) { manualBrowse = true; showPage(currentPage + 1); }
+      });
+
+      // Tap a PDF word: play only that word, then pause on it
+      pageWrapper.addEventListener('click', function (e) {
+        if (!audioReady || !pdfReady) return;
+        const rect = pageWrapper.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / k;
+        const y = (e.clientY - rect.top) / k;
+        const hit = SYNC.find(function (item) {
+          return item.page === currentPage &&
+            x >= item.bbox[0] && x <= item.bbox[2] &&
+            y >= item.bbox[1] && y <= item.bbox[3];
+        });
+        if (!hit) return;
+        manualBrowse = false;
+        audio.pause();
+        const startAt = hit.start + WORD_EPS;
+        wordOnceFloor = startAt;
+        wordOnceEnd = hit.end;
+        audio.currentTime = startAt;
+        renderHighlight();
+        updateTimeUI();
+        updateWordButtons();
+        const p = audio.play();
+        if (p && p.catch) p.catch(function () { /* ignore */ });
+      });
+
+      // ---------- Resize / rotation ----------
+      let resizeTimer = 0;
+      function onResize() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (pdfDoc) showPage(currentPage, { scrollTop: false });
+        }, 120);
+      }
+      window.addEventListener('resize', onResize);
+      window.addEventListener('orientationchange', onResize);
+
+      // Pause when leaving the page so back-navigation doesn't keep talking
+      window.addEventListener('pagehide', function () {
+        try { audio.pause(); } catch (e) { /* ignore */ }
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) { updatePlayUI(); updateWordButtons(); }
+      });
+
+      // ---------- Keyboard ----------
+      window.addEventListener('keydown', function (e) {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+        const t = e.target;
+        const tag = (t && t.tagName) || '';
+        if (tag === 'INPUT') return; // let the range input handle its own keys
+        if (e.key === ' ' || e.key === 'Spacebar') {
+          if (tag === 'BUTTON' || tag === 'A') return; // native activation
+          e.preventDefault();
+          onPlayButton();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          gotoWord(prevWordTarget());
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          gotoWord(nextWordTarget());
+        } else if (e.key === 'PageUp') {
+          e.preventDefault();
+          $('prev-page').click();
+        } else if (e.key === 'PageDown') {
+          e.preventDefault();
+          $('next-page').click();
+        }
+      });
+
+      // ---------- Loop ----------
+      function tick() {
+        if (pdfReady) renderHighlight();
+        if (audioReady) {
+          // A tapped word plays by itself and pauses back at the start of that
+          // same word, so pressing Play resumes from the word again.
+          if (wordOnceEnd >= 0 && !audio.paused && audio.currentTime >= wordOnceEnd) {
+            const stopAt = wordOnceFloor;
+            wordOnceEnd = -1;
+            audio.pause();
+            audio.currentTime = stopAt;
+            renderHighlight();
+            updatePlayUI();
+            updateTimeUI();
+            updateWordButtons();
+          }
+          updateTimeUI();
+          updateWordButtons();
+          if (!audio.paused && !manualBrowse && pdfReady) {
+            const w = activeWordAt(audio.currentTime);
+            if (w && w.page !== currentPage) showPage(w.page);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // ---------- Boot ----------
+      function hideLoading() {
+        if (loadFailed) return;
+        loadingEl.classList.add('done');
+        setTimeout(function () {
+          if (!loadFailed) loadingEl.hidden = true;
+        }, 400);
+      }
+      function showLoadError() {
+        loadFailed = true;
+        loadingEl.hidden = false;
+        loadingEl.classList.remove('done');
+        loadingEl.classList.add('error');
+        $('loading-text').textContent = "Couldn't open this lesson. Check your internet connection and reload.";
+      }
+
+      async function init() {
+        applyRate(DEFAULT_RATE);
+        requestAnimationFrame(tick);
+        try {
+          const resp = await fetch(manifestUrl, { cache: 'no-cache' });
+          if (!resp.ok) throw new Error('lesson list HTTP ' + resp.status);
+          const data = await resp.json();
+          const students = Array.isArray(data.students) ? data.students : [];
+          const lessons = Array.isArray(data.lessons) ? data.lessons : [];
+          const student = students.find(function (s) { return s.id === params.get('student'); }) || null;
+          const lesson = lessons.find(function (l) { return l.id === params.get('lesson'); }) || null;
+          setupChrome(student, lesson);
+          if (!lesson) throw new Error('Unknown lesson: ' + params.get('lesson'));
+
+          // Audio streams straight from the manifest's path (assets/audio/...) on the same origin
+          audio.src = assetUrl(lesson.audio);
+          audio.load();
+
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const syncPromise = fetch(assetUrl(lesson.sync), { cache: 'no-cache' }).then(function (r) {
+            if (!r.ok) throw new Error('sync HTTP ' + r.status);
+            return r.json();
+          });
+          const pdfPromise = pdfjsLib.getDocument({ url: assetUrl(lesson.pdf) }).promise;
+          const results = await Promise.all([syncPromise, pdfPromise]);
+          const syncData = results[0];
+          if (!Array.isArray(syncData)) throw new Error('Sync data is not an array');
+          SYNC = syncData;
+          pdfDoc = results[1];
+          numPages = pdfDoc.numPages;
+          pdfReady = true;
+          await showPage(1);
+          renderHighlight();
+          hideLoading();
+        } catch (err) {
+          console.error('Lesson load failed', err);
+          showLoadError();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

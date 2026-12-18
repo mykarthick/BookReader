@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E3536">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Lessons</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230E3536'/%3E%3Ccircle cx='11' cy='16' r='6' fill='%23F26D8D'/%3E%3Ccircle cx='21' cy='16' r='6' fill='%23F5A83B'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pond: #0E3536;
+      --water: #17564F;
+      --water-hi: #1E655C;
+      --paper: #F1F5EC;
+      --reed: #8FD6BF;
+      --lotus: #F26D8D;
+      --marigold: #F5A83B;
+      --accent: var(--reed);
+    }
+    .theme-raksha { --accent: var(--lotus); }
+    .theme-harish { --accent: var(--marigold); }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--pond);
+      color: var(--paper);
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    [hidden] { display: none !important; }
+    .page {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: max(14px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left));
+    }
+    .top { display: flex; align-items: center; min-height: 48px; }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 48px;
+      padding: 0 18px 0 12px;
+      border-radius: 999px;
+      background: var(--water);
+      color: var(--paper);
+      font: 600 16px/1 'Mukta', system-ui, sans-serif;
+      text-decoration: none;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .pill-btn svg { width: 20px; height: 20px; flex: 0 0 auto; }
+    @media (hover: hover) {
+      .pill-btn:hover { background: var(--water-hi); }
+      .tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .shelf-head { margin: clamp(22px, 4.4vmin, 46px) 0 clamp(18px, 3.4vmin, 30px); }
+    .shelf-head h1 {
+      margin: 0;
+      font-family: 'Mukta', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(32px, 5.2vmin, 46px);
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: var(--accent);
+    }
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+      gap: 20px;
+    }
+    .tile {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 18px;
+      border-radius: 28px;
+      background: var(--water);
+      color: var(--paper);
+      text-decoration: none;
+      border: 2px solid transparent;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tile:active { transform: scale(0.985); border-color: var(--accent); }
+    .thumb {
+      position: relative;
+      flex: 0 0 auto;
+      width: 86px;
+      aspect-ratio: 595 / 842;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font: 700 30px/1 'Mukta', system-ui, sans-serif;
+      color: var(--pond);
+    }
+    .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+    .tile-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .tile-top { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+    .tile-num {
+      flex: 0 0 auto;
+      font: 700 22px/1.2 'Mukta', system-ui, sans-serif;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .tile-top h2 {
+      margin: 0;
+      font-family: 'Mukta', 'Kohinoor Devanagari', 'Noto Sans Devanagari', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: clamp(24px, 3.2vmin, 30px);
+      line-height: 1.3;
+      color: var(--paper);
+      overflow-wrap: anywhere;
+    }
+    .tile-sub { margin: 0; font: 500 17px/1.4 'Mukta', system-ui, sans-serif; color: var(--reed); }
+    .tile-meta {
+      margin: 9px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font: 600 15px/1 'Mukta', system-ui, sans-serif;
+      color: var(--paper);
+      opacity: 0.85;
+      font-variant-numeric: tabular-nums;
+    }
+    .tile-meta svg { width: 16px; height: 16px; fill: var(--accent); flex: 0 0 auto; }
+    .tile-chev { flex: 0 0 auto; color: var(--reed); display: flex; }
+    .tile-chev svg { width: 22px; height: 22px; }
+    .load-error { margin: 0; font: 600 18px/1.45 'Mukta', system-ui, sans-serif; color: var(--reed); }
+    .empty {
+      background: var(--water);
+      border-radius: 28px;
+      padding: clamp(24px, 4vmin, 36px);
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .empty-title {
+      margin: 0;
+      font: 700 clamp(24px, 3.2vmin, 30px) / 1.25 'Mukta', system-ui, sans-serif;
+      color: var(--paper);
+    }
+    .empty-en { margin: 0 0 16px; font: 500 17px/1.4 'Mukta', system-ui, sans-serif; color: var(--reed); }
+    :focus-visible { outline: 3px solid var(--reed); outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body class="lessons">
+  <div class="page">
+    <header class="top">
+      <a class="pill-btn" href="index.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Switch student
+      </a>
+    </header>
+    <main>
+      <div class="shelf-head">
+        <h1 id="stu-title"></h1>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <p id="load-error" class="load-error" role="status" hidden>Couldn't load lessons. Check your internet connection and reload.</p>
+      <section id="empty" class="empty" hidden>
+        <p class="empty-title">No lessons yet</p>
+        <p class="empty-en" id="empty-en"></p>
+        <a class="pill-btn" href="index.html">Switch student</a>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const manifestUrl = new URL('lessons.json', location.href);
+      const params = new URLSearchParams(location.search);
+      const sid = params.get('student');
+
+      function fmt(t) {
+        if (!isFinite(t) || t < 0) t = 0;
+        const m = Math.floor(t / 60);
+        const s = Math.floor(t % 60);
+        return m + ':' + String(s).padStart(2, '0');
+      }
+
+      function assetUrl(path) {
+        return new URL(path, manifestUrl).href;
+      }
+
+      // Reads just the MP3 metadata so the tile can show its duration.
+      function probeDuration(audioPath, onDuration) {
+        const a = new Audio();
+        let finished = false;
+        function cleanup() {
+          if (finished) return;
+          finished = true;
+          try { a.removeAttribute('src'); a.load(); } catch (e) { /* ignore */ }
+        }
+        function check() {
+          if (isFinite(a.duration) && a.duration > 0) {
+            onDuration(fmt(a.duration));
+            cleanup();
+          }
+        }
+        a.preload = 'metadata';
+        a.addEventListener('loadedmetadata', check);
+        a.addEventListener('durationchange', check);
+        a.addEventListener('error', cleanup);
+        a.src = assetUrl(audioPath);
+      }
+
+      fetch(manifestUrl, { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          const students = Array.isArray(data.students) ? data.students : [];
+          const student = students.find(function (s) { return s.id === sid; });
+          if (!student) { location.replace('index.html'); return; }
+
+          document.body.classList.add('theme-' + student.id);
+          document.title = student.name + "'s lessons";
+          document.getElementById('stu-title').textContent = student.name + "'s lessons";
+
+          const all = Array.isArray(data.lessons) ? data.lessons : [];
+          const lessons = all.filter(function (l) {
+            return Array.isArray(l.students) && l.students.indexOf(student.id) !== -1;
+          });
+          const tilesEl = document.getElementById('tiles');
+
+          if (!lessons.length) {
+            document.getElementById('empty').hidden = false;
+            document.getElementById('empty-en').textContent = 'Nothing has been added for ' + student.name + ' yet.';
+            return;
+          }
+
+          const SPK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4V5.5l-5 4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+          const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+          lessons.forEach(function (l, index) {
+            const num = (l.number !== undefined && l.number !== null && l.number !== '')
+              ? String(l.number) : String(index + 1);
+
+            const a = document.createElement('a');
+            a.className = 'tile';
+            a.href = 'player.html?lesson=' + encodeURIComponent(l.id) + '&student=' + encodeURIComponent(student.id);
+
+            const thumb = document.createElement('div');
+            thumb.className = 'thumb';
+            const fallback = document.createElement('span');
+            fallback.textContent = num;
+            thumb.appendChild(fallback);
+            if (l.thumbnail) {
+              const img = new Image();
+              img.alt = '';
+              img.loading = 'lazy';
+              img.decoding = 'async';
+              img.addEventListener('load', function () {
+                fallback.hidden = true;
+              });
+              img.addEventListener('error', function () {
+                img.remove();
+              });
+              img.src = assetUrl(l.thumbnail);
+              thumb.appendChild(img);
+            }
+
+            const body = document.createElement('div');
+            body.className = 'tile-body';
+
+            const top = document.createElement('div');
+            top.className = 'tile-top';
+            const numEl = document.createElement('span');
+            numEl.className = 'tile-num';
+            numEl.textContent = num;
+            const h2 = document.createElement('h2');
+            if (l.lang) h2.lang = l.lang;
+            h2.textContent = l.title || '';
+            top.appendChild(numEl);
+            top.appendChild(h2);
+            body.appendChild(top);
+
+            if (l.subtitle) {
+              const sub = document.createElement('p');
+              sub.className = 'tile-sub';
+              sub.textContent = l.subtitle;
+              body.appendChild(sub);
+            }
+
+            if (l.audio) {
+              const meta = document.createElement('p');
+              meta.className = 'tile-meta';
+              meta.innerHTML = SPK;
+              const dur = document.createElement('span');
+              if (l.duration) {
+                dur.textContent = l.duration;
+                meta.appendChild(dur);
+                body.appendChild(meta);
+              } else {
+                meta.hidden = true;
+                meta.appendChild(dur);
+                body.appendChild(meta);
+                probeDuration(l.audio, function (text) {
+                  dur.textContent = text;
+                  meta.hidden = false;
+                });
+              }
+            }
+
+            const chev = document.createElement('span');
+            chev.className = 'tile-chev';
+            chev.setAttribute('aria-hidden', 'true');
+            chev.innerHTML = CHEV;
+
+            a.appendChild(thumb);
+            a.appendChild(body);
+            a.appendChild(chev);
+            tilesEl.appendChild(a);
+          });
+        })
+        .catch(function (err) {
+          console.error('Could not load lessons.json', err);
+          document.getElementById('load-error').hidden = false;
+        });
+    })();
+  </script>
+</body>
+</html>

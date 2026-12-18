@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E3536">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Reading Practice</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230E3536'/%3E%3Ccircle cx='11' cy='16' r='6' fill='%23F26D8D'/%3E%3Ccircle cx='21' cy='16' r='6' fill='%23F5A83B'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pond: #0E3536;
+      --water: #17564F;
+      --water-hi: #1E655C;
+      --paper: #F1F5EC;
+      --reed: #8FD6BF;
+      --lotus: #F26D8D;
+      --marigold: #F5A83B;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--pond);
+      color: var(--paper);
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+      overflow-x: hidden;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(40px, 8vmin, 84px);
+      width: 100%;
+    }
+    .headline {
+      margin: 0;
+      text-align: center;
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      font-weight: 800;
+      font-size: clamp(42px, 9vmin, 86px);
+      line-height: 1.08;
+      letter-spacing: -0.015em;
+      color: var(--paper);
+    }
+    .pads {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(28px, 6vmin, 76px);
+    }
+    .pad {
+      --pad-fill: var(--reed);
+      position: relative;
+      width: clamp(220px, 33vmin, 336px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--pad-fill);
+      color: var(--pond);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      padding: 0 9%;
+      transition: transform 0.16s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pad-raksha { --pad-fill: var(--lotus); }
+    .pad-harish { --pad-fill: var(--marigold); }
+    /* lily-pad notch on the rim */
+    .pad::before {
+      content: "";
+      position: absolute;
+      width: 16%;
+      height: 16%;
+      border-radius: 50%;
+      background: var(--pond);
+      top: 5%;
+      right: 11%;
+    }
+    /* single ripple on load, answering the pads appearing */
+    .pad::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      border: 3px solid var(--pad-fill);
+      opacity: 0;
+      pointer-events: none;
+      animation: ripple 2.2s ease-out 0.55s 1;
+    }
+    .pad:nth-child(2)::after { animation-delay: 0.85s; }
+    @keyframes ripple {
+      0%   { transform: scale(1);    opacity: 0.6; }
+      100% { transform: scale(1.22); opacity: 0; }
+    }
+    @media (hover: hover) {
+      .pad:hover { transform: translateY(-3px); }
+    }
+    .pad:active { transform: scale(0.96); }
+    .pad-name {
+      max-width: 100%;
+      font-family: 'Mukta', system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+      font-size: clamp(30px, 5.8vmin, 52px);
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .home-error {
+      margin: 0;
+      font: 600 clamp(17px, 2.4vmin, 21px) / 1.45 'Mukta', system-ui, -apple-system, sans-serif;
+      color: var(--reed);
+      text-align: center;
+      max-width: 34ch;
+    }
+    :focus-visible {
+      outline: 3px solid var(--reed);
+      outline-offset: 4px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pad, .pad::after { animation: none; transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="headline">Who's reading today?</h1>
+    <nav id="pads" class="pads" aria-label="Choose a student"></nav>
+    <p id="home-error" class="home-error" role="status" hidden>Couldn't load students. Check your internet connection and reload.</p>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+      const padsEl = document.getElementById('pads');
+      const errorEl = document.getElementById('home-error');
+
+      fetch(new URL('lessons.json', location.href), { cache: 'no-cache' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (data) {
+          const students = Array.isArray(data.students) ? data.students : [];
+          if (!students.length) throw new Error('No students in manifest');
+          students.forEach(function (s) {
+            const a = document.createElement('a');
+            a.className = 'pad pad-' + s.id;
+            a.href = 'lessons.html?student=' + encodeURIComponent(s.id);
+            a.setAttribute('aria-label', s.name + ' — open lessons');
+            const span = document.createElement('span');
+            span.className = 'pad-name';
+            span.textContent = s.name;
+            a.appendChild(span);
+            padsEl.appendChild(a);
+          });
+        })
+        .catch(function (err) {
+          console.error('Could not load lessons.json', err);
+          errorEl.hidden = false;
+        });
+    })();
+  </script>
+</body>
+</html>
