@@ -819,25 +819,29 @@
       });
 
       // ---------- Loop ----------
+      function maybeStopWordOnce() {
+        if (wordOnceEnd >= 0 && !audio.paused && audio.currentTime >= wordOnceEnd) {
+          const stopAt = wordOnceFloor;
+          wordOnceEnd = -1;
+          audio.pause();
+          audio.currentTime = stopAt;
+          renderHighlight();
+          updatePlayUI();
+          updateTimeUI();
+          updateWordButtons();
+          if (wordOnceRateToRestore !== null) {
+            applyRate(wordOnceRateToRestore);
+            wordOnceRateToRestore = null;
+          }
+        }
+      }
+      setInterval(maybeStopWordOnce, 100);
       function tick() {
         if (pdfReady) renderHighlight();
         if (audioReady) {
           // A tapped word plays by itself and pauses back at the start of that
           // same word, so pressing Play resumes from the word again.
-          if (wordOnceEnd >= 0 && !audio.paused && audio.currentTime >= wordOnceEnd) {
-            const stopAt = wordOnceFloor;
-            wordOnceEnd = -1;
-            audio.pause();
-            audio.currentTime = stopAt;
-            renderHighlight();
-            updatePlayUI();
-            updateTimeUI();
-            updateWordButtons();
-            if (wordOnceRateToRestore !== null) {
-              applyRate(wordOnceRateToRestore);
-              wordOnceRateToRestore = null;
-            }
-          }
+          maybeStopWordOnce();
           updateTimeUI();
           updateWordButtons();
           if (!audio.paused && !manualBrowse && pdfReady) {
