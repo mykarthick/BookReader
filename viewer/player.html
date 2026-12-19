@@ -464,6 +464,15 @@
       let wordOnceEnd = -1;    // >= 0 while a one-shot word (tap or Prev/Next word) is playing on its own
       let wordOnceFloor = -1; // playhead position when the one-shot ends
       let wordOnceRateToRestore = null; // rate to restore after a forced one-shot ends
+      // Hybrid Web Audio routing: the <audio> element does the playback (and,
+      // with preservesPitch, the time-stretching), while a GainNode scheduled
+      // on the audio clock silences a one-shot word exactly at its end.
+      let audioCtx = null;
+      let gainNode = null;
+      let wordSession = 0;       // bumped to invalidate stale one-shot schedules
+      let scheduledSession = -1; // session that already has a stop scheduled
+      let wordStopTimer = null;
+      const WORD_STOP_LATENCY = 0; // seconds; tune after on-device test if stops land early/late
       let lastPrevDis = null;
       let lastNextDis = null;
       let lastCurDis = null;
@@ -522,11 +531,103 @@
 
       function applyRate(r) {
         rate = r;
+        try {
+          if ('preservesPitch' in audio) audio.preservesPitch = true;
+          if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+        } catch (e) { /* older engines: pitch may shift, playback still works */ }
         audio.defaultPlaybackRate = r;
         audio.playbackRate = r;
         rateButtons.forEach(function (btn) {
           btn.setAttribute('aria-pressed', String(parseFloat(btn.dataset.rate) === r));
         });
+        // A speed change mid-word moves the wall-clock end of the word:
+        // recompute the scheduled silence from the current position.
+        if (wordOnceEnd >= 0 && !audio.paused) scheduleWordStop(wordSession);
+      }
+
+      // ---------- Hybrid Web Audio gain scheduling ----------
+      function ensureAudioGraph() {
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            audioCtx = new AC();
+            const mediaSource = audioCtx.createMediaElementSource(audio);
+            gainNode = audioCtx.createGain();
+            gainNode.gain.value = 1;
+            mediaSource.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') {
+            const r = audioCtx.resume();
+            if (r && r.catch) r.catch(function () { /* needs a user gesture */ });
+          }
+          return true;
+        } catch (e) {
+          console.warn('Web Audio graph unavailable', e);
+          return false;
+        }
+      }
+
+      function resetGainNow() {
+        if (!audioCtx || !gainNode) return;
+        try {
+          const now = audioCtx.currentTime;
+          gainNode.gain.cancelScheduledValues(now);
+          gainNode.gain.setValueAtTime(1, now);
+        } catch (e) { /* ignore */ }
+      }
+
+      function invalidateWordSchedule() {
+        wordSession++;
+        scheduledSession = -1;
+        if (wordStopTimer) { clearTimeout(wordStopTimer); wordStopTimer = null; }
+        resetGainNow();
+      }
+
+      // Silence exactly at the one-shot word's end (audio clock), and run the
+      // pause/rewind bookkeeping at the same wall-clock moment via a timer.
+      // Even if that timer fires late on mobile, the gain is already at 0,
+      // so the next word is never heard.
+      function scheduleWordStop(session) {
+        if (session !== wordSession || wordOnceEnd < 0 || audio.paused) return;
+        scheduledSession = session;
+        const remaining = Math.max(0, (wordOnceEnd - (audio.currentTime || 0)) / rate);
+        let delayMs = remaining * 1000;
+        if (audioCtx && gainNode) {
+          const anchor = audioCtx.currentTime;
+          const stopCtx = anchor + remaining + WORD_STOP_LATENCY;
+          try {
+            const g = gainNode.gain;
+            g.cancelScheduledValues(anchor);
+            g.setValueAtTime(1, anchor);
+            g.setValueAtTime(1, stopCtx);
+            g.setValueAtTime(0, stopCtx);
+          } catch (e) { /* fall back to the timer alone */ }
+          delayMs = Math.max(0, (stopCtx - audioCtx.currentTime) * 1000);
+        }
+        if (wordStopTimer) clearTimeout(wordStopTimer);
+        wordStopTimer = setTimeout(function () { finishWordOnce(session); }, delayMs);
+      }
+
+      function finishWordOnce(session) {
+        if (session !== wordSession) return;
+        wordStopTimer = null;
+        scheduledSession = -1;
+        const stopAt = wordOnceFloor;
+        wordOnceEnd = -1;
+        audio.pause();
+        audio.currentTime = stopAt;
+        resetGainNow(); // while paused, so the rewind is silent
+        renderHighlight();
+        updatePlayUI();
+        updateTimeUI();
+        updateWordButtons();
+        if (wordOnceRateToRestore !== null) {
+          const rr = wordOnceRateToRestore;
+          wordOnceRateToRestore = null;
+          applyRate(rr);
+        }
       }
 
       function updatePlayUI() {
@@ -564,6 +665,7 @@
 
       function gotoWord(index) {
         if (!audioReady || index < 0 || index >= SYNC.length) return;
+        invalidateWordSchedule();             // cancel any pending one-shot stop/silence
         audio.pause();                        // stop continuous playback before the one-shot word
         const w = SYNC[index];
         const startAt = w.start + WORD_EPS;
@@ -576,18 +678,31 @@
         updateTimeUI();
         updateWordButtons();
         // Play only this word; pause back at its start once it ends.
+        ensureAudioGraph();
+        resetGainNow();
+        const session = wordSession;
+        // Anchor the stop schedule when playback actually starts sounding
+        // (after the seek completes), not when play() is merely requested:
+        // on mobile the seek can lag, which skewed earlier timer-based stops.
+        audio.addEventListener('playing', function anchor() {
+          if (session === wordSession && scheduledSession !== session) scheduleWordStop(session);
+        }, { once: true });
         const p = audio.play();
-        // Pause exactly at the word's end (not on a polling interval).
-        const rateNow = audio.playbackRate || 1;
-        setTimeout(maybeStopWordOnce, ((w.end - startAt) / rateNow) * 1000 + 10);
         if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
+        // Fallback in case 'playing' already fired or never arrives.
+        wordStopTimer = setTimeout(function () {
+          if (session === wordSession && scheduledSession !== session) scheduleWordStop(session);
+        }, 350);
       }
 
       function onPlayButton() {
         if (!audioReady) return;
+        invalidateWordSchedule();
         wordOnceEnd = -1;
         wordOnceFloor = -1;
         if (audio.paused) {
+          ensureAudioGraph();
+          resetGainNow();
           manualBrowse = false;
           const idx = wordIndexAt(audio.currentTime);
           const w = idx >= 0 ? SYNC[idx] : null;
@@ -596,6 +711,7 @@
           if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
         } else {
           audio.pause();
+          resetGainNow();
         }
       }
 
@@ -654,6 +770,7 @@
         if (!audioReady) return;
         const val = parseFloat(seek.value);
         if (isFinite(val)) {
+          invalidateWordSchedule();
           wordOnceEnd = -1;
           wordOnceFloor = -1;
           audio.currentTime = val;
@@ -764,17 +881,7 @@
             y >= item.bbox[1] && y <= item.bbox[3];
         });
         if (!hit) return;
-        manualBrowse = false;
-        audio.pause();
-        const startAt = hit.start + WORD_EPS;
-        wordOnceFloor = startAt;
-        wordOnceEnd = hit.end;
-        audio.currentTime = startAt;
-        renderHighlight();
-        updateTimeUI();
-        updateWordButtons();
-        const p = audio.play();
-        if (p && p.catch) p.catch(function () { /* ignore */ });
+        gotoWord(SYNC.indexOf(hit));
       });
 
       // ---------- Resize / rotation ----------
@@ -790,7 +897,7 @@
 
       // Pause when leaving the page so back-navigation doesn't keep talking
       window.addEventListener('pagehide', function () {
-        try { audio.pause(); } catch (e) { /* ignore */ }
+        try { invalidateWordSchedule(); audio.pause(); resetGainNow(); } catch (e) { /* ignore */ }
       });
       window.addEventListener('pageshow', function (e) {
         if (e.persisted) { updatePlayUI(); updateWordButtons(); }
@@ -826,8 +933,10 @@
         if (wordOnceEnd >= 0 && !audio.paused && audio.currentTime >= wordOnceEnd) {
           const stopAt = wordOnceFloor;
           wordOnceEnd = -1;
+          invalidateWordSchedule();
           audio.pause();
           audio.currentTime = stopAt;
+          resetGainNow();
           renderHighlight();
           updatePlayUI();
           updateTimeUI();
