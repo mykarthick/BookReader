@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0E3536">
-  <title>Lesson - Web Audio API</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Lesson</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230E3536'/%3E%3Ccircle cx='11' cy='16' r='6' fill='%23F26D8D'/%3E%3Ccircle cx='21' cy='16' r='6' fill='%23F5A83B'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -325,7 +327,6 @@
     }
   </style>
 </head>
-
 <body class="player">
 
   <header class="p-head">
@@ -404,6 +405,8 @@
     </div>
   </div>
 
+  <!-- Web Audio API playback: no <audio> element -->
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     (function () {
@@ -419,26 +422,144 @@
       let SYNC = [];
       let loadFailed = false;
 
-      // ---------- Web Audio API State ----------
+      // ---------- Web Audio API ----------
       let audioContext = null;
       let audioBuffer = null;
       let sourceNode = null;
       let isPlaying = false;
-      let currentRate = DEFAULT_RATE;
-      let playbackPosition = 0; // Current position in seconds within the buffer
-      let stopTimeout = null;
+      let pausedOffset = 0;      // buffer position (seconds) while paused/stopped
+      let startCtxTime = 0;      // audioContext.currentTime when the current source started
+      let startOffset = 0;       // buffer position when the current source started
+      let playSession = 0;       // incremented on every start/stop; stale onended handlers are ignored
 
       function initAudioContext() {
         if (!audioContext) {
           audioContext = new (window.AudioContext || window.webkitAudioContext)();
         }
+        if (audioContext.state === 'suspended') {
+          const r = audioContext.resume();
+          if (r && r.catch) r.catch(function () { /* needs a user gesture; playFrom retries */ });
+        }
       }
 
       async function loadAudioBuffer(url) {
         const response = await fetch(url, { cache: 'no-cache' });
-        if (!response.ok) throw new Error('Audio fetch HTTP ' + response.status);
+        if (!response.ok) throw new Error('Audio HTTP ' + response.status);
         const arrayBuffer = await response.arrayBuffer();
         return await audioContext.decodeAudioData(arrayBuffer);
+      }
+
+      function getCurrentTime() {
+        if (isPlaying && sourceNode && audioContext) {
+          const pos = startOffset + (audioContext.currentTime - startCtxTime) * rate;
+          const dur = audioBuffer ? audioBuffer.duration : pos;
+          return Math.max(0, Math.min(pos, dur));
+        }
+        return pausedOffset;
+      }
+
+      function stopSource() {
+        playSession++;
+        if (sourceNode) {
+          const src = sourceNode;
+          sourceNode = null;
+          src.onended = null;
+          try { src.stop(); } catch (e) { /* already stopped */ }
+          try { src.disconnect(); } catch (e) { /* ignore */ }
+        }
+        isPlaying = false;
+      }
+
+      function pausePlayback() {
+        if (isPlaying) pausedOffset = getCurrentTime();
+        stopSource();
+        updatePlayUI();
+      }
+
+      // Start playback at buffer position `pos`. If `endPos` is given, the
+      // source is stopped at the exact audio-context time for that buffer
+      // position (sample-accurate, scheduled on the audio clock), so the
+      // next word can never bleed through while a JS timer lags on mobile.
+      function playFrom(pos, endPos) {
+        if (!audioBuffer) return;
+        initAudioContext();
+        stopSource();
+        const dur = audioBuffer.duration;
+        pos = Math.max(0, Math.min(pos || 0, Math.max(0, dur - 0.01)));
+        const source = audioContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.playbackRate.value = rate;
+        source.connect(audioContext.destination);
+        const now = audioContext.currentTime;
+        startCtxTime = now;
+        startOffset = pos;
+        pausedOffset = pos;
+        sourceNode = source;
+        const mySession = ++playSession;
+        source.onended = function () {
+          if (playSession !== mySession || sourceNode !== source) return;
+          sourceNode = null;
+          isPlaying = false;
+          if (wordOnceEnd >= 0) {
+            const stopAt = wordOnceFloor;
+            wordOnceEnd = -1;
+            pausedOffset = stopAt;
+            renderHighlight();
+            updatePlayUI();
+            updateTimeUI();
+            updateWordButtons();
+            if (wordOnceRateToRestore !== null) {
+              const rr = wordOnceRateToRestore;
+              wordOnceRateToRestore = null;
+              applyRate(rr);
+            }
+          } else {
+            pausedOffset = audioBuffer ? audioBuffer.duration : pausedOffset;
+            renderHighlight();
+            updatePlayUI();
+            updateTimeUI();
+            updateWordButtons();
+          }
+        };
+        source.start(now, pos);
+        if (endPos !== null && endPos !== undefined && endPos > pos) {
+          const stopCtx = now + (endPos - pos) / rate;
+          try { source.stop(stopCtx); } catch (e) { /* ignore */ }
+        }
+        isPlaying = true;
+        updatePlayUI();
+      }
+
+      function setRateOnly(r) {
+        rate = r;
+        rateButtons.forEach(function (btn) {
+          btn.setAttribute('aria-pressed', String(parseFloat(btn.dataset.rate) === r));
+        });
+      }
+      const stage = $('stage');
+      const pageWrapper = $('page-wrapper');
+      const canvas = $('pdf-canvas');
+      const ctx = canvas.getContext('2d');
+      const highlightBox = $('highlight-box');
+      const seek = $('seek');
+      const loadingEl = $('loading');
+
+      // ---------- Student & chrome ----------
+      function setupChrome(student, lesson) {
+        if (student) {
+          document.body.classList.add('theme-' + student.id);
+          $('back-link').href = 'lessons.html?student=' + encodeURIComponent(student.id);
+          $('student-name').textContent = student.name;
+          $('student-chip').hidden = false;
+        } else {
+          $('back-link').href = 'index.html';
+          $('student-chip').hidden = true;
+        }
+        if (lesson) {
+          document.title = lesson.title || 'Lesson';
+          $('lesson-title').textContent = lesson.title || '';
+          if (lesson.lang) $('lesson-title').lang = lesson.lang;
+        }
       }
 
       // ---------- State ----------
@@ -450,6 +571,7 @@
       let renderSeq = 0;
       let renderTask = null;
       let audioReady = false;
+      let rate = DEFAULT_RATE;
       let manualBrowse = false; // suspends auto page-follow while the child browses
       let isScrubbing = false;
       let wordOnceEnd = -1;    // >= 0 while a one-shot word (tap or Prev/Next word) is playing on its own
@@ -491,91 +613,32 @@
         return t <= SYNC[idx].end ? SYNC[idx] : null;
       }
       function prevWordTarget() {
-        const t = playbackPosition;
+        const t = getCurrentTime();
         const idx = wordIndexAt(t);
         if (idx < 0) return -1;
         if (t - SYNC[idx].start > RESTART_THRESHOLD) return idx;
         return idx - 1;
       }
       function nextWordTarget() {
-        const target = wordIndexAt(playbackPosition) + 1;
+        const target = wordIndexAt(getCurrentTime()) + 1;
         return target < SYNC.length ? target : -1;
       }
       function currentWordIndex() {
-        const w = activeWordAt(playbackPosition);
+        const w = activeWordAt(getCurrentTime());
         if (w) return SYNC.indexOf(w);
-        const idx = wordIndexAt(playbackPosition);
+        const idx = wordIndexAt(getCurrentTime());
         return idx >= 0 ? idx + 1 : -1;
       }
 
-      // ---------- Web Audio API ----------
-      async function initAudio(url) {
-        initAudioContext();
-        audioBuffer = await loadAudioBuffer(url);
-        audioReady = true;
-        $('play-btn').disabled = false;
-        $('prev-word').disabled = false;
-        $('next-word').disabled = false;
-        $('play-current-word').disabled = false;
-        updateWordButtons();
-        updatePlayUI();
-        // Update seek max based on buffer duration
-        const dur = audioBuffer ? audioBuffer.duration : 0;
-        if (isFinite(dur) && dur > 0) {
-          seek.max = String(dur);
-          $('time-total').textContent = fmt(dur);
-        }
-      }
-
-      function stopAudio() {
-        if (sourceNode) {
-          sourceNode.stop();
-          sourceNode.disconnect();
-          sourceNode = null;
-        }
-        if (stopTimeout) {
-          clearTimeout(stopTimeout);
-          stopTimeout = null;
-        }
-        isPlaying = false;
-        updatePlayUI();
-      }
-
-      function startAudioAtTime(bufferStart, duration) {
-        if (!audioBuffer) return;
-        initAudioContext();
-        stopAudio();
-        
-        sourceNode = audioContext.createBufferSource();
-        sourceNode.buffer = audioBuffer;
-        sourceNode.playbackRate.value = currentRate;
-        
-        sourceNode.connect(audioContext.destination);
-        
-        // Schedule playback start
-        // bufferStart is the offset in the buffer where we start playing
-        sourceNode.start(0, bufferStart, duration);
-        
-        isPlaying = true;
-        updatePlayUI();
-        
-        // Schedule the stop exactly at the end
-        // duration is in seconds in the buffer; we need to convert to milliseconds for setTimeout
-        // but actually we can use the AudioContext time for more precision
-        const stopTime = audioContext.currentTime + (duration / currentRate);
-        stopTimeout = setTimeout(stopAudio, Math.max(0, (stopTime - audioContext.currentTime) * 1000));
-      }
+      // ---------- Audio ----------
+      const rateButtons = Array.prototype.slice.call(document.querySelectorAll('.chip-btn'));
 
       function applyRate(r) {
-        currentRate = r;
-        rateButtons.forEach(function (btn) {
-          btn.setAttribute('aria-pressed', String(parseFloat(btn.dataset.rate) === r));
-        });
-        // If playing, we need to restart with new rate at same position
+        setRateOnly(r);
         if (isPlaying && sourceNode) {
-          // Calculate current position in buffer
-          const elapsed = audioContext.currentTime - (sourceNode ? /* note: tracking exact start is complex */ 0); // Simplified
-          // For now, just update the rate; the next word start will use it
+          const pos = getCurrentTime();
+          const endPos = wordOnceEnd >= 0 ? wordOnceEnd : null;
+          playFrom(pos, endPos);
         }
       }
 
@@ -587,12 +650,12 @@
       }
 
       function updateTimeUI() {
-        const cur = playbackPosition || 0;
+        const cur = getCurrentTime() || 0;
         const curTxt = fmt(cur);
         if (curTxt !== lastCurTxt) { $('time-cur').textContent = curTxt; lastCurTxt = curTxt; }
         const dur = audioBuffer ? audioBuffer.duration : 0;
         if (!isScrubbing && dur > 0) {
-          const v = Math.min(dur, playbackPosition);
+          const v = Math.min(dur, cur);
           if (Math.abs(v - lastSeekVal) > 0.04) { seek.value = String(v); lastSeekVal = v; }
           const pct = Math.max(0, Math.min(100, (v / dur) * 100));
           if (Math.abs(pct - lastFill) > 0.05) {
@@ -614,42 +677,38 @@
 
       function gotoWord(index) {
         if (!audioReady || index < 0 || index >= SYNC.length) return;
-        audio.pause();                        // stop continuous playback before the one-shot word
+        pausePlayback();                      // stop continuous playback before the one-shot word
         const w = SYNC[index];
         const startAt = w.start + WORD_EPS;
         wordOnceFloor = startAt;
         wordOnceEnd = w.end;
-        playbackPosition = startAt;
-        // Map to buffer position
-        const bufferStart = startAt; // Since we'll track playbackPosition relative to buffer
+        pausedOffset = startAt;
         manualBrowse = false;
         if (pdfReady && w.page !== currentPage) showPage(w.page);
         renderHighlight();
         updateTimeUI();
         updateWordButtons();
-        // Play only this word; pause back at its start once it ends.
-        const p = startAudioAtTime(bufferStart, w.end - startAt);
-        if (p && p.catch) p.catch(function (err) { console.warn('play() was blocked', err); });
+        // Play only this word; the source is scheduled to stop exactly at
+        // its end on the audio clock, then rewind to its start (see playFrom).
+        playFrom(startAt, w.end);
       }
 
       function onPlayButton() {
         if (!audioReady) return;
+        if (wordOnceEnd >= 0 && wordOnceRateToRestore !== null) {
+          setRateOnly(wordOnceRateToRestore);
+          wordOnceRateToRestore = null;
+        }
         wordOnceEnd = -1;
         wordOnceFloor = -1;
         if (isPlaying) {
-          audio.pause();
-          // In Web Audio, we need to handle this differently
-          // For simplicity, just toggle
-          isPlaying = !isPlaying;
-          updatePlayUI();
-          if (isPlaying) {
-            // Need to restart playback - complex in Web Audio without exact position tracking
-            // For now, just a placeholder
-            console.log('Resume not fully implemented in this prototype');
-          }
+          pausePlayback();
         } else {
-          // Start playing from current position or wordOnceFloor
-          startAudioAtTime(wordOnceFloor || 0, audioBuffer ? audioBuffer.duration - wordOnceFloor : 0);
+          manualBrowse = false;
+          const idx = wordIndexAt(getCurrentTime());
+          const w = idx >= 0 ? SYNC[idx] : null;
+          if (pdfReady && w && w.page !== currentPage) showPage(w.page);
+          playFrom(getCurrentTime(), null);
         }
       }
 
@@ -660,7 +719,7 @@
         const idx = currentWordIndex();
         if (idx < 0 || idx >= SYNC.length) return;
         if (wordOnceRateToRestore === null) {
-          wordOnceRateToRestore = currentRate;
+          wordOnceRateToRestore = rate;
         }
         applyRate(0.5);
         gotoWord(idx);
@@ -672,18 +731,36 @@
         });
       });
 
-      // When audio context state changes, handle resume
-      window.addEventListener('touchstart', function() {
-        if (audioContext && audioContext.state === 'suspended') {
-          audioContext.resume();
+      // Play/pause/ended/time state is driven by the Web Audio source node
+      // and the rAF tick loop, not by an <audio> element.
+
+      // Seek bar
+      seek.addEventListener('pointerdown', function () { isScrubbing = true; });
+      seek.addEventListener('input', function () {
+        if (!audioReady) return;
+        const val = parseFloat(seek.value);
+        if (isFinite(val)) {
+          wordOnceEnd = -1;
+          wordOnceFloor = -1;
+          if (wordOnceRateToRestore !== null) {
+            setRateOnly(wordOnceRateToRestore);
+            wordOnceRateToRestore = null;
+          }
+          pausedOffset = val;
+          if (isPlaying) playFrom(val, null);
+          const dur = audioBuffer ? audioBuffer.duration : 0;
+          if (dur > 0) seek.style.setProperty('--fill', ((val / dur) * 100).toFixed(2) + '%');
+          lastSeekVal = -1;
+          lastFill = -1;
         }
-      }, { once: true });
-
-      // Web Audio API handles playback; no need for <audio> event listeners
-
-      // We keep the audio element for seeking/scrubbing support but don't use it for main playback
-      // Actually, let's remove the dependency on the audio element's currentTime
-      // and rely solely on Web Audio API position tracking.
+      });
+      function endScrub() {
+        if (isScrubbing) { isScrubbing = false; lastSeekVal = -1; lastFill = -1; }
+      }
+      seek.addEventListener('change', endScrub);
+      seek.addEventListener('pointerup', endScrub);
+      seek.addEventListener('pointercancel', endScrub);
+      seek.addEventListener('touchend', endScrub);
 
       // ---------- Highlight ----------
       function placeHighlight(word) {
@@ -699,7 +776,7 @@
         highlightBox.style.height = ((b[3] - b[1]) * k) + 'px';
       }
       function renderHighlight() {
-        placeHighlight(activeWordAt(playbackPosition));
+        placeHighlight(activeWordAt(getCurrentTime()));
       }
 
       // ---------- PDF ----------
@@ -778,17 +855,7 @@
             y >= item.bbox[1] && y <= item.bbox[3];
         });
         if (!hit) return;
-        manualBrowse = false;
-        stopAudio();
-        wordOnceFloor = hit.start + WORD_EPS;
-        wordOnceEnd = hit.end;
-        playbackPosition = wordOnceFloor;
-        renderHighlight();
-        updateTimeUI();
-        updateWordButtons();
-        // Play only this word; pause back at its start once it ends.
-        const p = startAudioAtTime(wordOnceFloor, hit.end - wordOnceFloor);
-        if (p && p.catch) p.catch(function () { /* ignore */ });
+        gotoWord(SYNC.indexOf(hit));
       });
 
       // ---------- Resize / rotation ----------
@@ -804,7 +871,7 @@
 
       // Pause when leaving the page so back-navigation doesn't keep talking
       window.addEventListener('pagehide', function () {
-        try { stopAudio(); } catch (e) { /* ignore */ }
+        try { pausePlayback(); } catch (e) { /* ignore */ }
       });
       window.addEventListener('pageshow', function (e) {
         if (e.persisted) { updatePlayUI(); updateWordButtons(); }
@@ -835,6 +902,43 @@
         }
       });
 
+      // ---------- Loop ----------
+      function maybeStopWordOnce() {
+        // Backup for the sample-accurate scheduled stop in playFrom(): if the
+        // rAF loop notices the playhead past the word end first, stop here
+        // and rewind to the word start so Play replays the same word.
+        if (wordOnceEnd >= 0 && isPlaying && getCurrentTime() >= wordOnceEnd) {
+          const stopAt = wordOnceFloor;
+          wordOnceEnd = -1;
+          stopSource();
+          pausedOffset = stopAt;
+          renderHighlight();
+          updatePlayUI();
+          updateTimeUI();
+          updateWordButtons();
+          if (wordOnceRateToRestore !== null) {
+            const rr = wordOnceRateToRestore;
+            wordOnceRateToRestore = null;
+            applyRate(rr);
+          }
+        }
+      }
+      function tick() {
+        if (pdfReady) renderHighlight();
+        if (audioReady) {
+          // A tapped word plays by itself and pauses back at the start of that
+          // same word, so pressing Play resumes from the word again.
+          maybeStopWordOnce();
+          updateTimeUI();
+          updateWordButtons();
+          if (isPlaying && !manualBrowse && pdfReady) {
+            const w = activeWordAt(getCurrentTime());
+            if (w && w.page !== currentPage) showPage(w.page);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
       // ---------- Boot ----------
       function hideLoading() {
         if (loadFailed) return;
@@ -853,6 +957,7 @@
 
       async function init() {
         applyRate(DEFAULT_RATE);
+        requestAnimationFrame(tick);
         try {
           const resp = await fetch(manifestUrl, { cache: 'no-cache' });
           if (!resp.ok) throw new Error('lesson list HTTP ' + resp.status);
@@ -864,8 +969,24 @@
           setupChrome(student, lesson);
           if (!lesson) throw new Error('Unknown lesson: ' + params.get('lesson'));
 
-          // Initialize Web Audio API with the lesson audio
-          await initAudio(assetUrl(lesson.audio));
+          // Web Audio: fetch + decode the whole track up front so word
+          // boundaries can be scheduled sample-accurately (no seek latency).
+          initAudioContext();
+          const audioPromise = loadAudioBuffer(assetUrl(lesson.audio)).then(function (buffer) {
+            audioBuffer = buffer;
+            audioReady = true;
+            const dur = buffer.duration;
+            if (isFinite(dur) && dur > 0) {
+              seek.max = String(dur);
+              $('time-total').textContent = fmt(dur);
+            }
+            $('play-btn').disabled = false;
+            seek.disabled = false;
+            applyRate(DEFAULT_RATE);
+            updatePlayUI();
+            updateTimeUI();
+            updateWordButtons();
+          });
 
           pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
           const syncPromise = fetch(assetUrl(lesson.sync), { cache: 'no-cache' }).then(function (r) {
@@ -873,7 +994,7 @@
             return r.json();
           });
           const pdfPromise = pdfjsLib.getDocument({ url: assetUrl(lesson.pdf) }).promise;
-          const results = await Promise.all([syncPromise, pdfPromise]);
+          const results = await Promise.all([syncPromise, pdfPromise, audioPromise]);
           const syncData = results[0];
           if (!Array.isArray(syncData)) throw new Error('Sync data is not an array');
           SYNC = syncData;
